@@ -32,10 +32,18 @@ function listen(row){
   };
   conn.on(WebcastEvent.GIFT,data=>{
    if(stopped||closed)return;
-   const e=normalize('gift',data);if(!e)return;
+   const giftId=data.giftId || data.gift?.id || data.giftDetails?.id || '';
+   const e=normalize('gift',{...data,giftId});if(!e)return;
    const name=e.gift||data.gift?.name||data.giftDetails?.giftName||'';
    const target=row.gift.trim().toLowerCase().replace(/^#(?=\d+$)/,'');
-   if(target!==String(name).trim().toLowerCase() && target!==String(e.giftId) && !(target==='rose'&&String(e.giftId)==='5655'))return;
+   const giftName=String(name).trim().toLowerCase();
+   if(row.match){
+    // The site supplies the catalog ID and names for this creator's saved goal.
+    const id=String(e.giftId||'');
+    const matches=row.match.id && /^\d+$/.test(id) && id!=='0'
+     ? row.match.id===id : row.match.names.includes(giftName);
+    if(!matches)return;
+   }else if(target!==giftName && target!==String(e.giftId) && !(target==='rose'&&String(e.giftId)==='5655'))return;
    queue.push({event:e.eventId||randomUUID(),quantity:e.count,name,giftId:e.giftId});
    void flush();
   });
@@ -54,14 +62,17 @@ function listen(row){
   }
  },1700);
  join();
- return {stop(){stopped=true;clearTimeout(retry);clearInterval(timer);try{Promise.resolve(socket?.disconnect()).catch(()=>{})}catch{}}};
+ return {update(next){row=next},stop(){stopped=true;clearTimeout(retry);clearInterval(timer);try{Promise.resolve(socket?.disconnect()).catch(()=>{})}catch{}}};
 }
 let syncing=false;
 async function sync(){
  if(syncing)return;syncing=true;
  try{const rows=await call({action:'list'});storageReady=true;const active=new Set(rows.map(r=>r.session));
   for(const [id,feed] of feeds)if(!active.has(id)){feed.stop();feeds.delete(id)}
-  for(const row of rows)if(!feeds.has(row.session))feeds.set(row.session,listen(row));
+  for(const row of rows){
+   const feed=feeds.get(row.session);
+   if(feed)feed.update(row);else feeds.set(row.session,listen(row));
+  }
  }catch{storageReady=false}finally{syncing=false}
 }
 const allowed=new Map([['/tree.js','/tree.js'],['/tree/on.webp','/tree/on.webp'],['/tree/off.webp','/tree/off.webp'],['/api/view','/api/view']]);
