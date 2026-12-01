@@ -4,7 +4,7 @@ import {TikTokLiveConnection,WebcastEvent,ControlEvent} from 'tiktok-live-connec
 import {normalize} from './live.mjs';
 const site=new URL(process.env.TREE_SITE).origin,secret=process.env.TREE_RELAY_SECRET;
 if(!secret)throw new Error('Missing relay configuration');
-const overlayPage="<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Vintage Twinkle · Stream overlay</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}vintage-tree{display:block;width:100%;height:100%}vintage-tree[hidden]{display:none}</style><vintage-tree hidden role=\"img\" aria-label=\"Christmas gift goal tree\"></vintage-tree><script type=\"module\" src=\"/tree.js\"></script><script>\nconst token=location.hash.slice(1),tree=document.querySelector('vintage-tree');let last=0;\nasync function refresh(){let delay=2500;try{\n const r=await fetch('/api/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(9000)});\n if(r.status===404||r.status===403){last=0;tree.hidden=true;return}if(!r.ok)throw Error();\n const s=await r.json();if(!s.goal)throw Error();tree.setAttribute('frame-layout',JSON.stringify(s.frameLayout||{}));tree.setAttribute('snow-start',s.snow?s.completedAt||0:0);tree.setAttribute('snow-until',s.renewAt||0);if(s.showCounter&&s.counterText)tree.setAttribute('counter-text',s.counterText);else tree.removeAttribute('counter-text');tree.setAttribute('tree-size',s.treeSize||'medium');\n tree.setAttribute('counter-font',s.counterFont||'basic');tree.setAttribute('counter-size',s.counterSize||100);tree.setAttribute('counter-color',s.counterColor||'#fff8e8');\n tree.setAttribute('tree-style',s.treeStyle||'vintage');tree.setAttribute('led-mode',s.ledMode||'rainbow');tree.setAttribute('led-color',s.ledColor||'#ab70ff');tree.setAttribute('sections',s.sections);tree.setAttribute('step',Math.min(s.sections,Math.floor(s.count*s.sections/s.goal)));tree.hidden=false;last=Date.now();if(s.renewAt>last)delay=Math.min(delay,s.renewAt-last+30)\n}catch{if(Date.now()-last>120000)tree.hidden=true}finally{setTimeout(refresh,delay)}}\nif(/^[a-f0-9]{32}$/.test(token))refresh();\n</script></html>\n";
+const overlayPage="<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Vintage Twinkle · Stream overlay</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}vintage-tree{display:block;width:100%;height:100%}vintage-tree[hidden]{display:none}</style><vintage-tree hidden role=\"img\" aria-label=\"Christmas gift goal tree\"></vintage-tree><script type=\"module\" src=\"/tree.js?v=19\"></script><script>\nconst token=location.hash.slice(1),tree=document.querySelector('vintage-tree');let last=0;\nasync function refresh(){let delay=2500;try{\n const r=await fetch('/api/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(9000)});\n if(r.status===404||r.status===403){last=0;tree.hidden=true;return}if(!r.ok)throw Error();\n const s=await r.json();if(!s.goal)throw Error();tree.setAttribute('star-name',s.starName||'');tree.setAttribute('frame-layout',JSON.stringify(s.frameLayout||{}));tree.setAttribute('snow-start',s.snow?s.completedAt||0:0);tree.setAttribute('snow-until',s.renewAt||0);if(s.showCounter&&s.counterText)tree.setAttribute('counter-text',s.counterText);else tree.removeAttribute('counter-text');tree.setAttribute('tree-size',s.treeSize||'medium');\n tree.setAttribute('counter-font',s.counterFont||'basic');tree.setAttribute('counter-size',s.counterSize||100);tree.setAttribute('counter-color',s.counterColor||'#fff8e8');\n tree.setAttribute('tree-style',s.treeStyle||'vintage');tree.setAttribute('led-mode',s.ledMode||'rainbow');tree.setAttribute('led-color',s.ledColor||'#ab70ff');tree.setAttribute('sections',s.sections);tree.setAttribute('step',Math.min(s.sections,Math.floor(s.count*s.sections/s.goal)));tree.hidden=false;last=Date.now();if(s.renewAt>last)delay=Math.min(delay,s.renewAt-last+30)\n}catch{if(Date.now()-last>120000)tree.hidden=true}finally{setTimeout(refresh,delay)}}\nif(/^[a-f0-9]{32}$/.test(token))refresh();\n</script></html>\n";
 const feeds=new Map();
 let storageReady=false;
 async function call(payload){
@@ -18,13 +18,34 @@ function listen(row){
  function later(fn,delay){return setTimeout(fn,delay)}
  async function flush(){
   if(sending||!queue.length||stopped)return;
-  sending=true;const events=queue.slice(0,50);
-  try{await call({action:'gifts',session:row.session,events});queue.splice(0,events.length)}catch{}finally{sending=false}
+  sending=true;
+  try{
+   while(queue.length&&!stopped){
+    const head=queue[0];
+    if(head.action==='room'){
+     await call({action:'room',session:row.session,room:head.room});
+     queue.shift();continue;
+    }
+    const batch=[];
+    for(const item of queue){
+     if(item.action==='room'||item.room!==head.room||batch.length===50)break;
+     batch.push(item.event);
+    }
+    await call({action:'gifts',session:row.session,room:head.room,events:batch});
+    queue.splice(0,batch.length);
+   }
+  }catch{/* A failed request stays at the front for the next timer tick. */}
+  finally{sending=false}
  }
  function join(){
   if(stopped)return;
   const conn=new TikTokLiveConnection(row.handle,{processInitialData:false,enableExtendedGiftInfo:false});
-  socket=conn;let closed=false;
+  socket=conn;let closed=false,joined=false,room='';
+  const early=[];
+  function registerRoom(id){
+   const value=String(id||'');if(room||!/^\d{1,32}$/.test(value)||value==='0')return;
+   room=value;queue.push({action:'room',room});
+  }
   const close=()=>{try{Promise.resolve(conn.disconnect()).catch(()=>{})}catch{}};
   const retryOn=message=>{
    if(closed||stopped)return;closed=true;status=message;close();
@@ -35,22 +56,24 @@ function listen(row){
    const giftId=data.giftId || data.gift?.id || data.giftDetails?.id || '';
    const e=normalize('gift',{...data,giftId});if(!e)return;
    const name=e.gift||data.gift?.name||data.giftDetails?.giftName||'';
-   const target=row.gift.trim().toLowerCase().replace(/^#(?=\d+$)/,'');
-   const giftName=String(name).trim().toLowerCase();
-   if(row.match){
-    // The site supplies the catalog ID and names for this creator's saved goal.
-    const id=String(e.giftId||'');
-    const matches=row.match.id && /^\d+$/.test(id) && id!=='0'
-     ? row.match.id===id : row.match.names.includes(giftName);
-    if(!matches)return;
-   }else if(target!==giftName && target!==String(e.giftId) && !(target==='rose'&&String(e.giftId)==='5655'))return;
-   queue.push({event:e.eventId||randomUUID(),quantity:e.count,name,giftId:e.giftId});
+   registerRoom(data.common?.roomId||data.event?.roomId||conn.roomId);
+   const event={event:e.eventId||randomUUID(),quantity:e.count,name,giftId:e.giftId,
+    sender:String(data.user?.uniqueId||data.user?.nickname||''),coins:e.coins};
+   if(!joined&&!room){early.push(event);return}
+   for(const buffered of early)queue.push({room,event:buffered});
+   early.length=0;
+   queue.push({room,event});
    void flush();
   });
   conn.on(ControlEvent.ERROR,()=>{});
   conn.on(ControlEvent.DISCONNECTED,()=>retryOn('Disconnected · retrying'));
   conn.on(WebcastEvent.STREAM_END,()=>{if(!stopped&&!closed){closed=true;close();status='Stream ended'}});
-  conn.connect().then(()=>{if(stopped||closed)return close();attempt=0;status='Connected'}).catch(err=>{
+  conn.connect().then(state=>{
+   if(stopped||closed)return close();
+   joined=true;registerRoom(state?.roomId||conn.roomId);
+   for(const event of early)queue.push({room,event});
+   early.length=0;attempt=0;status='Connected';void flush();
+  }).catch(err=>{
    const reason=String(err?.name)+' '+String(err?.message);
    retryOn(/offline|not live|not found/i.test(reason)?'Channel offline · retrying':/rate|sign|quota|api.?key/i.test(reason)?'LIVE provider unavailable · retrying':'Connection unavailable · retrying');
   });
