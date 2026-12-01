@@ -1,7 +1,6 @@
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {TikTokLiveConnection,WebcastEvent,ControlEvent} from 'tiktok-live-connector';
-import {normalize} from './live.mjs';
 const site=new URL(process.env.TREE_SITE).origin,secret=process.env.TREE_RELAY_SECRET;
 if(!secret)throw new Error('Missing relay configuration');
 const overlayPage="<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Vintage Twinkle · Stream overlay</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}vintage-tree{display:block;width:100%;height:100%}vintage-tree[hidden]{display:none}</style><vintage-tree hidden role=\"img\" aria-label=\"Christmas gift goal tree\"></vintage-tree><script type=\"module\" src=\"/tree.js?v=19\"></script><script>\nconst token=location.hash.slice(1),tree=document.querySelector('vintage-tree');let last=0;\nasync function refresh(){let delay=2500;try{\n const r=await fetch('/api/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(9000)});\n if(r.status===404||r.status===403){last=0;tree.hidden=true;return}if(!r.ok)throw Error();\n const s=await r.json();if(!s.goal)throw Error();tree.setAttribute('star-name',s.starName||'');tree.setAttribute('frame-layout',JSON.stringify(s.frameLayout||{}));tree.setAttribute('snow-start',s.snow?s.completedAt||0:0);tree.setAttribute('snow-until',s.renewAt||0);if(s.showCounter&&s.counterText)tree.setAttribute('counter-text',s.counterText);else tree.removeAttribute('counter-text');tree.setAttribute('tree-size',s.treeSize||'medium');\n tree.setAttribute('counter-font',s.counterFont||'basic');tree.setAttribute('counter-size',s.counterSize||100);tree.setAttribute('counter-color',s.counterColor||'#fff8e8');\n tree.setAttribute('tree-style',s.treeStyle||'vintage');tree.setAttribute('led-mode',s.ledMode||'rainbow');tree.setAttribute('led-color',s.ledColor||'#ab70ff');tree.setAttribute('sections',s.sections);tree.setAttribute('step',Math.min(s.sections,Math.floor(s.count*s.sections/s.goal)));tree.hidden=false;last=Date.now();if(s.renewAt>last)delay=Math.min(delay,s.renewAt-last+30)\n}catch{if(Date.now()-last>120000)tree.hidden=true}finally{setTimeout(refresh,delay)}}\nif(/^[a-f0-9]{32}$/.test(token))refresh();\n</script></html>\n";
@@ -11,6 +10,36 @@ async function call(payload){
  const response=await fetch(site+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify(payload),signal:AbortSignal.timeout(8500)});
  if(!response.ok)throw new Error('Storage temporarily unavailable');
  return response.json();
+}
+// Wire IDs are strings in the current protocol; "0" means absent.
+function wireId(...values){
+ for(const v of values){if(v!=null&&String(v).trim()&&String(v)!=='0')return String(v)}
+ return '';
+}
+function giftReceipt(data,roomGifts){
+ const gift=data.gift||{},details=data.giftDetails||{};
+ const texts=[data.common?.displayText,data.displayTextForAnchor,data.trayDisplayText];
+ const piece=texts.flatMap(text=>text?.pieces||[]).find(part=>part.giftValue)?.giftValue;
+ const giftId=wireId(data.giftId,gift.id,details.id,piece?.giftId);
+ const info=roomGifts.get(giftId)||data.extendedGiftInfo||{};
+ const name=gift.name||details.giftName||details.name||info.name||piece?.nameRef?.defaultPattern||'';
+ if(!giftId&&!name)return null;
+ const user=data.user||{};
+ const sender=user.uniqueId||user.displayId||user.nickname||'';
+ const senderId=wireId(user.userId,user.id,user.secUid,sender);
+ const msg=wireId(data.common?.msgId,data.event?.msgId,data.common?.messageId,data.msgId);
+ const group=wireId(data.groupId);
+ const kind=Number(details.giftType||gift.giftType||details.type||gift.type||info.type||0);
+ const repeat=Number(data.repeatCount)||Number(data.comboCount)||1;
+ const count=Number.isSafeInteger(repeat)&&repeat>0&&repeat<=1000000?repeat:1;
+ const combo=kind===1||gift.combo===true||details.combo===true||info.combo===true||count>1;
+ const cumulative=Boolean(combo&&group&&giftId&&senderId);
+ // Without a stable group key only the terminal update is safe for a
+ // streakable gift. Never discard an ordinary gift for lacking a username.
+ if(kind===1&&!cumulative&&!Number(data.repeatEnd))return null;
+ const event=cumulative?'combo:'+senderId+':'+giftId+':'+group:msg?'gift:'+msg:randomUUID();
+ return {event,quantity:count,cumulative,giftId,name,sender,
+  coins:Number(gift.diamondCount||details.diamondCount||info.diamond_count||info.diamondCount||0)};
 }
 function listen(row){
  let socket,retry,timer,attempt=0,stopped=false,sending=false,status='Connecting',lastStatus='',heartbeat=0;
@@ -31,7 +60,11 @@ function listen(row){
      if(item.action==='room'||item.room!==head.room||batch.length===50)break;
      batch.push(item.event);
     }
-    await call({action:'gifts',session:row.session,room:head.room,events:batch});
+    const result=await call({action:'gifts',session:row.session,room:head.room,events:batch});
+    if(row.gift==='group:live-fest'){
+     const giftIds=[...new Set(batch.map(e=>/^\d+$/.test(e.giftId)?e.giftId:'name-only'))];
+     console.info('Fest goal delivery',JSON.stringify({giftIds,updates:batch.length,matched:result.matched??null}));
+    }
     queue.splice(0,batch.length);
    }
   }catch{/* A failed request stays at the front for the next timer tick. */}
@@ -41,7 +74,7 @@ function listen(row){
   if(stopped)return;
   const conn=new TikTokLiveConnection(row.handle,{processInitialData:false,enableExtendedGiftInfo:false});
   socket=conn;let closed=false,joined=false,room='';
-  const early=[];
+  const early=[],roomGifts=new Map();
   function registerRoom(id){
    const value=String(id||'');if(room||!/^\d{1,32}$/.test(value)||value==='0')return;
    room=value;queue.push({action:'room',room});
@@ -53,12 +86,8 @@ function listen(row){
   };
   conn.on(WebcastEvent.GIFT,data=>{
    if(stopped||closed)return;
-   const giftId=data.giftId || data.gift?.id || data.giftDetails?.id || '';
-   const e=normalize('gift',{...data,giftId});if(!e)return;
-   const name=e.gift||data.gift?.name||data.giftDetails?.giftName||'';
-   registerRoom(data.common?.roomId||data.event?.roomId||conn.roomId);
-   const event={event:e.eventId||randomUUID(),quantity:e.count,name,giftId:e.giftId,
-    sender:String(data.user?.uniqueId||data.user?.nickname||''),coins:e.coins};
+   const event=giftReceipt(data,roomGifts);if(!event)return;
+   registerRoom(wireId(data.common?.roomId,data.event?.roomId,conn.roomId));
    if(!joined&&!room){early.push(event);return}
    for(const buffered of early)queue.push({room,event:buffered});
    early.length=0;
@@ -70,7 +99,11 @@ function listen(row){
   conn.on(WebcastEvent.STREAM_END,()=>{if(!stopped&&!closed){closed=true;close();status='Stream ended'}});
   conn.connect().then(state=>{
    if(stopped||closed)return close();
-   joined=true;registerRoom(state?.roomId||conn.roomId);
+   joined=true;registerRoom(wireId(state?.roomId,conn.roomId));
+   // An unavailable gift list must never interrupt the LIVE connection.
+   if(conn.fetchAvailableGifts)void conn.fetchAvailableGifts().then(list=>{
+    if(!closed&&!stopped&&Array.isArray(list))for(const gift of list)roomGifts.set(String(gift.id),gift);
+   }).catch(()=>{});
    for(const event of early)queue.push({room,event});
    early.length=0;attempt=0;status='Connected';void flush();
   }).catch(err=>{
