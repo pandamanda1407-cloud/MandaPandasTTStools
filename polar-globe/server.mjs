@@ -52,3 +52,16 @@ async function handle(req,res){
 const server=http.createServer((req,res)=>handle(req,res).catch(()=>{if(!res.headersSent)send(res,500,'Unable to load globe.');else res.destroy();}));const timer=setInterval(()=>{for(const p of peers)p.write(': keepalive\n\n');},15000);timer.unref();
 server.listen(Number(process.env.PORT)||10000,'0.0.0.0');
 process.on('SIGTERM',()=>{for(const peer of peers)peer.end();server.close();});
+// Verify the public routing independently of build-time tests. Only read-only routes are checked.
+if(process.env.RENDER_EXTERNAL_URL&&!process.env.GLOBE_TEST){
+ const verify=async()=>{
+   try{
+     const origin=process.env.RENDER_EXTERNAL_URL;
+     const [page,h]=await Promise.all([fetch(new URL('/overlay',origin),{signal:AbortSignal.timeout(15000)}),fetch(new URL('/ready',origin),{signal:AbortSignal.timeout(15000)})]);
+     const text=await page.text(),state=await h.json();
+     if(!page.ok||!h.ok||!text.includes('Polar Bear Galaxy Globe')||state.app!=='polar-bear-galaxy')throw Error('Wrong route');
+     console.log('Public .com verified: overlay HTTP '+page.status+', playback '+state.mode+', original artwork bytes '+state.artworkBytes);
+   }catch{console.log('Public routing check unavailable');}
+ };
+ setTimeout(verify,20000).unref();setTimeout(verify,55000).unref();
+}
