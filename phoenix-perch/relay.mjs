@@ -1,6 +1,7 @@
 import {fork} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -10,8 +11,10 @@ import {pathToFileURL} from 'node:url';
 
 const artPaths = new Set([
   '/overlay', '/egg.css', '/clips.js', '/gift-menu.js', '/bird.js', '/motion.js',
-  '/attempt-deck.js', '/living.js', '/egg.js', '/source-view.js', '/scene.js'
+  '/attempt-deck.js', '/living.js', '/egg.js', '/source-view.js', '/scene.js',
+  '/preview','/style.css','/icon-192.png','/icon-512.png','/manifest.webmanifest','/studio-sw.js'
 ]);
+const studioEntry=readFileSync(new URL('./studio.html',import.meta.url));
 const clipPath = /^\/clips\/[a-zA-Z0-9_-]+\.(?:webp|png|json|webm|bin)$/;
 const frameTypes = new Set(['image/webp', 'image/png']);
 const maxFrameBytes = 196608;
@@ -182,6 +185,7 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
   const isRead = req.method === 'GET' || req.method === 'HEAD';
   const isFrame = req.method === 'POST' && url.pathname === '/perch-report';
   const isLive = url.pathname === '/live';
+  if(isLive && (url.searchParams.get('mirror')==='1'||!req.headers['x-perch-reporter']))return respond(res,403);
   const isHook = ['POST','GET'].includes(req.method) && /^\/hook\/[a-f0-9]{48}\/[A-Za-z][A-Za-z0-9]{0,30}(?:\/trigger)?$/.test(url.pathname);
   if (!isHook && !isFrame && !(isRead && (isLive || artPaths.has(url.pathname) || clipPath.test(url.pathname)))) return respond(res, 404);
 
@@ -278,7 +282,13 @@ export async function startRelay({endpoint, secret, siteToken = '', port, spool,
     finally { syncing = false; }
   }
   const server = createServer((req,res) => {
-    if ((req.method === 'GET' || req.method === 'HEAD') && ['/health','/'].includes(req.url)) {
+    const path=req.url?.split('?')[0];
+    const read=req.method==='GET'||req.method==='HEAD';
+    if(read && (path==='/'||path==='/studio')){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+      return res.end(req.method==='HEAD'?undefined:studioEntry);
+    }
+    if (read && path==='/health') {
       return respond(res, 200, ready ? 'Phoenix relay ready' : 'Phoenix relay starting');
     }
     overlayProxy(req, res, site, siteToken, fetcher).catch(() => respond(res, 502, 'Overlay temporarily unavailable'));
