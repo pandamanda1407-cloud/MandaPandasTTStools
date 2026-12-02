@@ -1,0 +1,8 @@
+{
+  "name": "phoenix-perch-relay",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.13.0"},
+  "scripts": {"start": "node relay.mjs"},
+  "dependencies": {"tiktok-live-connector": "2.5.0"}
+}
