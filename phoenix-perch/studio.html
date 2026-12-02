@@ -12,7 +12,7 @@
 .studio-controls .open-live{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:.6rem 1rem;font-weight:650;text-decoration:none}
 .studio-controls .open-live:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .welcome-top{margin-left:auto}.stage iframe{inset:0;height:100%}
-.rehearse fieldset{margin:0;padding:0;border:0}.rehearse legend{font:500 1.5rem Georgia,serif;margin-bottom:12px}
+.more-reactions{margin-top:14px}.more-reactions summary{cursor:pointer;margin-bottom:10px}.rehearse fieldset{margin:0;padding:0;border:0}.rehearse legend{font:500 1.5rem Georgia,serif;margin-bottom:12px}
 .rehearse .outfit{display:inline-block;margin-top:14px}.stage small{position:absolute;z-index:3;top:14px;left:16px;color:#ffeddc}
 .retry{color:inherit}.studio-controls p{max-width:38ch}
 </style>
@@ -24,7 +24,8 @@
 <section class="stage-card" aria-label="Phoenix rehearsal">
 <div class="stage"><iframe id="bird" title="Phoenix rehearsal" allow="autoplay"></iframe><small id="state" role="status">Loading your phoenix.</small></div>
 <div class="rehearse"><fieldset id="reactions" disabled><legend>Try a reaction</legend>
-<div class="line"><button data-action="treat">Feed fruit</button><button data-action="corn">Corn on the cob</button><button data-action="kisses">Blow kisses</button><button data-action="celebrate">Celebrate</button><button data-action="wave">Little wave</button><button data-action="firstFlight">Try to fly</button><button data-action="smoke">Try to blow fire</button><button data-action="treeLights">Hang Christmas lights</button></div>
+<div class="line"><button data-action="treat">Fruit Friends</button><button data-action="candyCane">Eat a candy cane</button><button data-action="presentSurprise">Open Present Surprise</button><button data-action="sourBuddy">Drink Sour Buddy</button><button data-action="dance">Little dance</button><button data-action="treeLights">Hang Christmas lights</button><button data-action="firstFlight">Try to fly</button><button data-action="smoke">Try to blow fire</button><button data-action="kisses">Blow kisses</button><button data-action="celebrate">Celebrate</button><button data-action="wave">Little wave</button></div>
+<details class="more-reactions"><summary>More gift reactions</summary><div class="line"><button data-action="corn">Corn on the cob</button><button data-action="iceCream">Ice Cream Cone</button><button data-action="cakeSlice">Cake Slice</button><button data-action="sourLemon">Huh?</button><button data-action="controller">Game Controller</button></div></details>
 <label class="outfit"><input id="hat" type="checkbox" checked> Red hat &amp; scarf</label>
 </fieldset><a id="retry" class="retry" href="/" hidden>Reload preview</a></div></section>
 <div class="studio-controls"><section class="settings"><h2>Live controls</h2><p>Open your creator dashboard to connect TikTok LIVE, choose gifts, and copy your overlay link.</p>
