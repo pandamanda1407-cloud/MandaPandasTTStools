@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17151b">
+<title>Phoenix Perch</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+.studio-controls .open-live{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:.6rem 1rem;font-weight:650;text-decoration:none}
+.studio-controls .open-live:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.welcome-top{margin-left:auto}.stage iframe{inset:0;height:100%}
+.rehearse fieldset{margin:0;padding:0;border:0}.rehearse legend{font:500 1.5rem Georgia,serif;margin-bottom:12px}
+.rehearse .outfit{display:inline-block;margin-top:14px}.stage small{position:absolute;z-index:3;top:14px;left:16px;color:#ffeddc}
+.retry{color:inherit}.studio-controls p{max-width:38ch}
+</style>
+</head>
+<body><main id="dashboard">
+<header><img width="52" height="52" src="/icon-192.png" alt=""><div><h1>Phoenix Perch</h1><p>Your baby fire phoenix for TikTok LIVE</p></div>
+<button type="button" class="welcome-top" id="installApp" hidden>Install app</button></header>
+<div class="studio-layout">
+<section class="stage-card" aria-label="Phoenix rehearsal">
+<div class="stage"><iframe id="bird" title="Phoenix rehearsal" allow="autoplay"></iframe><small id="state" role="status">Loading your phoenix.</small></div>
+<div class="rehearse"><fieldset id="reactions" disabled><legend>Try a reaction</legend>
+<div class="line"><button data-action="treat">Feed fruit</button><button data-action="corn">Corn on the cob</button><button data-action="kisses">Blow kisses</button><button data-action="celebrate">Celebrate</button><button data-action="wave">Little wave</button></div>
+<label class="outfit"><input id="hat" type="checkbox" checked> Red hat &amp; scarf</label>
+</fieldset><a id="retry" class="retry" href="/" hidden>Reload preview</a></div></section>
+<div class="studio-controls"><section class="settings"><h2>Live controls</h2><p>Open your creator dashboard to connect TikTok LIVE, choose gifts, and copy your overlay link.</p>
+<a class="open-live" href="https://manda-phoenix-perch.pandamanda1407.chatgpt.site/signin-with-chatgpt?return_to=%2F">Open my live dashboard</a></section></div>
+</div></main>
+<script>
+const frame=document.getElementById('bird');
+const hat=document.getElementById('hat');
+const controls=document.getElementById('reactions');
+const state=document.getElementById('state');
+const send=message=>frame.contentWindow.postMessage(message,location.origin);
+const wait=setTimeout(()=>{if(controls.disabled){state.textContent='Phoenix is taking longer to load.';document.getElementById('retry').hidden=false}},25000);
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='ready')return;
+  clearTimeout(wait);
+  send({type:'privateInit',age:0,nestAge:0,egg:false,hatchAt:0,christmasHat:hat.checked,tune:{intensity:1,duration:1,rest:1}});
+  controls.disabled=false;state.textContent='Rehearsal';document.getElementById('retry').hidden=true;
+});
+controls.addEventListener('click',event=>{
+  const action=event.target.closest('button[data-action]')?.dataset.action;
+  if(action)send({type:'try',action,age:0,nestAge:0});
+});
+hat.addEventListener('change',()=>send({type:'appearance',christmasHat:hat.checked}));
+frame.src='/preview';
+const install=document.getElementById('installApp');
+let promptEvent;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;install.hidden=false});
+install.addEventListener('click',async()=>{const request=promptEvent;if(!request)return;promptEvent=null;install.hidden=true;await request.prompt()});
+window.addEventListener('appinstalled',()=>{install.hidden=true;promptEvent=null});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/studio-sw.js').catch(()=>{});
+</script></body></html>
