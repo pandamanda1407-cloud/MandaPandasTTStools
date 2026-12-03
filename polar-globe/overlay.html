@@ -1,8 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Polar Bear Galaxy Globe</title>
-<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{display:grid;place-items:center}main{position:relative;width:min(100vh,100vw);height:min(100vh,100vw);will-change:transform}video,canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}canvas{background:transparent}iframe{position:absolute;pointer-events:none;inset:0;border:0;width:100%;height:100%;background:transparent} [hidden]{display:none!important}</style></head>
-<body><main aria-label="Polar bear snow globe"><video muted autoplay playsinline loop preload="auto" ></video><iframe id="desktop" title="Desktop globe" allow="autoplay; local-network-access; loopback-network" hidden></iframe><canvas aria-hidden="true"></canvas></main>
-<script type="module">import {mountGlobe} from '/snow.js';const shake=mountGlobe(document.querySelector('main'));const local=document.getElementById('desktop'),main=document.querySelector('main'),video=main.querySelector('video');let mode='';
-function setMode(next){if(mode===next)return;mode=next;local.hidden=next!=='desktop';video.hidden=next==='desktop';if(next==='desktop'){local.src='http://127.0.0.1:17482/overlay';}else{local.removeAttribute('src');video.src='/polar-bear.webm';video.play().catch(()=>{});}}
-async function sync(){if(new URLSearchParams(location.search).has('desktop')){setMode('desktop');return;}try{const v=await(await fetch('/ready',{cache:'no-store'})).json();setMode(v.mode);}catch{}}
-sync();setInterval(()=>{if(mode!=='hosted')sync();},12000);
-const feed=new EventSource('/events');feed.addEventListener('galaxy',shake);window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data==='test-galaxy')shake()});</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Polar Bear Galaxy Globe</title>
+  <style>
+    * {box-sizing:border-box}
+    html,body {margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+    body {display:grid;place-items:center}
+    main {position:relative;width:min(100vh,100vw);aspect-ratio:1}
+    img,canvas,iframe {position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+    [hidden] {display:none!important}
+  </style>
+</head>
+<body>
+  <main aria-label="Polar bear snow globe">
+    <img src="/settled-globe.webp" width="512" height="512" alt="">
+    <iframe id="desktop" title="Desktop globe" allow="autoplay; local-network-access; loopback-network" hidden></iframe>
+    <canvas aria-hidden="true"></canvas>
+  </main>
+  <script type="module">
+    import {mountGlobe} from '/snow.js';
+    const root = document.querySelector('main');
+    const shake = mountGlobe(root);
+    if (new URLSearchParams(location.search).has('desktop')) {
+      const frame = document.getElementById('desktop');
+      root.querySelector('img').hidden = true;
+      frame.hidden = false;
+      frame.src = 'http://127.0.0.1:17482/overlay';
+    }
+    const feed = new EventSource('/events');
+    feed.addEventListener('galaxy', shake);
+    window.addEventListener('message', event => {
+      if (event.origin === location.origin && event.source === parent && event.data === 'test-galaxy') shake();
+    });
+  </script>
+</body>
+</html>

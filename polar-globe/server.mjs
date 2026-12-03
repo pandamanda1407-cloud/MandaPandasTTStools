@@ -8,6 +8,7 @@ if(!key||key.length<32)throw Error('Missing globe gift credential');
 const peers=new Set();let latest=0;
 const files=new Map([['/',['overlay.html','text/html; charset=utf-8']],['/overlay',['overlay.html','text/html; charset=utf-8']],['/studio',['studio.html','text/html; charset=utf-8']],['/snow.js',['snow.js','text/javascript; charset=utf-8']],['/polar-bear.webm',['polar-bear.webm','video/webm']]]);
 const artworkFile=join(dir,'polar-bear.webm'),digest='cb3dd18a39f51fb5e4d74ca005274365565ee07f0b4e9995da099ba30c916ede',sizeExpected=3216266;
+files.set('/settled-globe.webp',['settled-globe.webp','image/webp']);
 const githubMedia='https://raw.githubusercontent.com/pandamanda1407-cloud/MandaPandasTTStools/polar-bear-globe/polar-globe/Polar-Bear-Clear-Glass.webm';
 function valid(data){return data.length===sizeExpected&&createHash('sha256').update(data).digest('hex')===digest;}
 let artwork=null,nextProbe=0,probe=null,uploadBusy=false;

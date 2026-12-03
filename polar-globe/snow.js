@@ -1,44 +1,124 @@
-export function mountGlobe(root){
-  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
-  let motes=[],lastShake=-Infinity,raf=0;
-  const tau=Math.PI*2;
-  const range=(a,b)=>a+Math.random()*(b-a);
-  const sprites=new Map();
-  function crystal(size,type){
-    const key=size+':'+type;
-    if(sprites.has(key))return sprites.get(key);
-    const art=document.createElement('canvas');art.width=art.height=64;
-    const pen=art.getContext('2d');pen.translate(32,32);pen.strokeStyle=type?'#ebf7ff':'#fff';pen.lineWidth=4;pen.lineCap='round';
-    for(let a=0;a<6;a++){pen.rotate(tau/6);pen.beginPath();pen.moveTo(0,0);pen.lineTo(0,-26);pen.moveTo(0,-12);pen.lineTo(-7,-20);pen.moveTo(0,-12);pen.lineTo(7,-20);pen.stroke();}
-    sprites.set(key,art);return art;
+// Horizontal travel in the artwork's 512-pixel coordinate system.
+// A short pull to the left anticipates the first large stroke.
+const strokes = [
+  [0, 0], [.23, -10], [.44, 28], [.49, 28], [.73, -26],
+  [.78, -26], [1.01, 21], [1.24, -14], [1.45, 7], [1.69, 0]
+];
+const shakeDuration = strokes[strokes.length - 1][0];
+const tau = Math.PI * 2;
+const range = (min, max) => min + Math.random() * (max - min);
+
+function offsetAt(seconds, initialOffset) {
+  if (seconds < 0 || seconds >= shakeDuration) return 0;
+  for (let i = 1; i < strokes.length; i++) {
+    const [end, to] = strokes[i];
+    if (seconds > end) continue;
+    const [start, previous] = strokes[i - 1];
+    const from = i === 1 ? initialOffset : previous;
+    const u = (seconds - start) / (end - start);
+    return from + (to - from) * u * u * (3 - 2 * u);
   }
-  function frame(now){
-    raf=0;const t=(now-lastShake)/1000;
-    const dpr=Math.max(1,Math.min(3,(root.clientWidth*devicePixelRatio)/512)),dim=Math.round(512*dpr);
-    if(canvas.width!==dim){canvas.width=canvas.height=dim;}
-    const scale=dim/512;ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,512,512);
-    const shake=t<1.45?12*Math.sin(tau*(4.15*t-.33*t*t))*(1-Math.exp(-28*t))*Math.exp(-2.65*t)*Math.min(1,(1.45-t)/.20):0;
-    root.style.transform=shake?'translateX('+(100*shake/512)+'%)':'';
-    ctx.save();ctx.beginPath();ctx.ellipse(255,223,193,193,0,0,tau);ctx.clip();ctx.beginPath();ctx.rect(52,25,410,350);ctx.clip();
-    motes=motes.filter(p=>now<p.end);
-    for(const p of motes){
-      const age=(now-p.start)/1000;if(age<=0)continue;
-      const rising=age<p.rise,u=rising?age/p.rise:(age-p.rise)/p.fall;
-      const y=rising?p.y+(p.top-p.y)*Math.sin(u*Math.PI/2):p.top+(p.finishY-p.top)*Math.pow(u,1.42);
-      let x=rising?p.x+(p.endX-p.x)*u+p.side*p.sweep*Math.sin(u*Math.PI):p.endX;
-      x+=p.drift*(Math.sin(age*p.speed*2.5+p.phase)-Math.sin(p.phase))*(1-Math.exp(-age*3));
-      const wall=189*Math.sqrt(Math.max(0,1-((y-224)/193)**2));x=255+wall*Math.tanh((x-255)/Math.max(1,wall));
-      ctx.save();ctx.translate(x,y);ctx.rotate(p.phase+age*p.spin);ctx.globalAlpha=p.alpha*Math.max(0,Math.min(1,age/.16,(p.rise+p.fall-age)/.5))*(.9+.1*Math.sin(p.phase+age*3));
-      ctx.drawImage(p.sprite,-p.size/2,-p.size/2,p.size,p.size);ctx.restore();
-    }
-    ctx.restore();if(motes.length||t<1.45)raf=requestAnimationFrame(frame);
+  return 0;
+}
+
+function crystalSprite(color) {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 64;
+  const pen = sprite.getContext('2d');
+  pen.translate(32, 32);
+  pen.strokeStyle = color;
+  pen.lineWidth = 5;
+  pen.lineCap = 'round';
+  for (let branch = 0; branch < 6; branch++) {
+    pen.rotate(tau / 6);
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    pen.lineTo(0, -26);
+    pen.moveTo(-7, -20);
+    pen.lineTo(0, -12);
+    pen.lineTo(7, -20);
+    pen.stroke();
   }
-  return function shake(){
-    const now=performance.now();lastShake=now;motes=motes.slice(-490);
-    for(let i=0;i<245;i++){const side=i%2?-1:1,x=255+side*range(14,132),y=i%9?range(310,367):range(185,295),start=now+range(0,740),rise=range(.68,1.96),fall=range(4,8);
-      const roll=Math.random(),size=roll<.23?2:roll<.65?3:roll<.90?4:roll<.99?5:6;
-      motes.push({x,y,start,rise,fall,end:start+1000*(rise+fall),side,size,sprite:crystal(size,i%2),top:Math.max(50,y-(i%5?range(56,260):range(210,303))),endX:Math.max(102,Math.min(402,x+range(-62,62))),finishY:range(319,367),sweep:range(19,66),phase:range(0,tau),drift:range(6,25),spin:range(-4,4),speed:range(.48,1.08),alpha:range(.70,.99)});
+  return sprite;
+}
+
+export function mountGlobe(root) {
+  const canvas = root.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const sprites = ['#fff', '#e8f7ff'].map(crystalSprite);
+  let particles = [];
+  let lastGift = -Infinity;
+  let initialOffset = 0;
+  let animationFrame = 0;
+
+  function release(at, count, direction, lift) {
+    for (let i = 0; i < count; i++) {
+      const x = range(111, 401);
+      const bank = 363 - 34 * ((x - 255) / 145) ** 2;
+      const y = bank - range(0, 15);
+      const start = at + range(0, .10);
+      const rise = range(.70, 1.48);
+      const fall = range(3.4, 6.5);
+      const roll = Math.random();
+      particles.push({
+        x, y, start, rise, fall, end: start + rise + fall,
+        top: Math.max(55, y - lift * range(.30, 1)),
+        finishY: bank - range(0, 13), sweep: direction * range(27, 80),
+        travel: direction * range(12, 39), drift: range(5, 18),
+        phase: range(0, tau), spin: range(-3, 3), alpha: range(.74, 1),
+        size: roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5,
+        sprite: sprites[i % sprites.length]
+      });
     }
-    if(!raf)raf=requestAnimationFrame(frame);
+  }
+
+  function frame(stamp) {
+    const now = stamp / 1000;
+    const elapsed = now - lastGift;
+    const offset = offsetAt(elapsed, initialOffset);
+    root.style.transform = offset ? 'translateX(' + (offset * 100 / 512) + '%)' : '';
+    const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
+    if (canvas.width !== dim) canvas.width = canvas.height = dim;
+    ctx.setTransform(dim / 512, 0, 0, dim / 512, 0, 0);
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(255, 223, 193, 193, 0, 0, tau);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.rect(52, 25, 410, 350);
+    ctx.clip();
+    particles = particles.filter(p => p.end > now);
+    for (const p of particles) {
+      const age = now - p.start;
+      if (age < 0) continue;
+      const rise = Math.min(1, age / p.rise);
+      const fall = Math.max(0, (age - p.rise) / p.fall);
+      const y = p.y + (p.top - p.y) * Math.sin(rise * Math.PI / 2)
+        + (p.finishY - p.top) * fall ** 1.42;
+      const x = p.x + p.travel * rise + p.sweep * Math.sin(rise * Math.PI)
+        + p.drift * (Math.sin(p.phase + age * 2) - Math.sin(p.phase)) * Math.min(1, age * 2);
+      const wall = 189 * Math.sqrt(Math.max(0, 1 - ((y - 224) / 193) ** 2));
+      ctx.save();
+      ctx.translate(255 + wall * Math.tanh((x - 255) / Math.max(1, wall)), y);
+      ctx.rotate(p.phase + age * p.spin);
+      ctx.globalAlpha = p.alpha * Math.min(1, age / .12, (p.end - now) / .44);
+      ctx.drawImage(p.sprite, -p.size / 2, -p.size / 2, p.size, p.size);
+      ctx.restore();
+    }
+    ctx.restore();
+    animationFrame = particles.length || elapsed < shakeDuration ? requestAnimationFrame(frame) : 0;
+  }
+
+  return function shake() {
+    const now = performance.now() / 1000;
+    initialOffset = offsetAt(now - lastGift, initialOffset);
+    lastGift = now;
+    particles = particles.filter(p => p.end > now).slice(-400);
+    // Snow drags behind the glass on each forceful change of direction.
+    release(now + .25, 85, -1, 222);
+    release(now + .50, 95, 1, 283);
+    release(now + .80, 65, -1, 231);
+    if (!animationFrame) animationFrame = requestAnimationFrame(frame);
   };
 }

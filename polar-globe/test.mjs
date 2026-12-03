@@ -13,7 +13,11 @@ if(process.env.RENDER_EXTERNAL_URL){
 const port=18472,key=randomBytes(24).toString('hex'),origin='http://127.0.0.1:'+port;
 const child=spawn(process.execPath,['polar-globe/server.mjs'],{env:{...process.env,PORT:String(port),GLOBE_GIFT_KEY:key,GLOBE_TEST:'1'},stdio:'inherit'});let feed;
 try{let health;for(let n=0;n<100;n++){try{health=await (await fetch(origin+'/health')).json();break;}catch{await delay(50);}}assert(health?.ready);assert(['hosted','desktop'].includes(health.mode));
- const html=await (await fetch(origin+'/overlay')).text();assert.match(html,/background:transparent/);assert.match(html,/polar-bear.webm/);
+ const html=await (await fetch(origin+'/overlay')).text();assert.match(html,/background:transparent/);
+ assert.match(html,/<img src="\/settled-globe\.webp"/);assert.doesNotMatch(html,/<video\b/);
+ const settled=await fetch(origin+'/settled-globe.webp');assert.equal(settled.status,200);
+ assert.equal(settled.headers.get('content-type'),'image/webp');
+ assert.equal(Buffer.from(await settled.arrayBuffer()).toString('ascii',8,12),'WEBP');
  if(health.mode==='hosted'){const art=await fetch(origin+'/polar-bear.webm',{headers:{Range:'bytes=0-7'}});assert.equal(art.status,206);assert.equal((await art.arrayBuffer()).byteLength,8);}else{assert.match(html,/127\.0\.0\.1:17482/);}
  feed=await fetch(origin+'/events',{signal:AbortSignal.timeout(5000)});const reader=feed.body.getReader();await reader.read();assert.equal((await fetch(origin+'/gift/galaxy/invalid',{method:'POST'})).status,404);
  const hook=origin+'/gift/galaxy/'+key;
