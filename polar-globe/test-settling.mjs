@@ -54,7 +54,7 @@ assert(gapGiftSent);
 assert(firstStroke.get(680) < -15, 'Lift before the wrist movement');
 assert(firstStroke.get(940) - firstStroke.get(1220) > 18, 'A visible upward stroke');
 assert(firstStroke.get(1520) - firstStroke.get(1220) > 18, 'A visible downward stroke');
-assert(peakDraws >= 1000, 'A Galaxy should fill the globe with at least a thousand crystals');
+assert.equal(peakDraws, 3264, 'The three snow releases should be visible together at peak density');
 assert.equal(pickups, 4, 'Every queued Galaxy gets one complete pickup');
 assert.equal(nextFrame, undefined);
 assert.equal(draws, 0);

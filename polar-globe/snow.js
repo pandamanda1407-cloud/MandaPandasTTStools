@@ -80,9 +80,12 @@ export function mountGlobe(root) {
       const landed = start + rise + fall;
       const roll = Math.random();
       const spread = range(-1, 1);
+      // Lift some snow close to the rim while the rest fills the space
+      // around the bear and above the snowbank.
+      const liftFraction = i % 3 === 0 ? range(.76, 1) : range(.18, 1);
       particles.push({
         x, y, start, rise, fall, landed, end: landed + .40,
-        top: y - Math.min(lift, y - range(41, 66)) * range(.22, 1),
+        top: y - Math.min(lift, y - range(41, 66)) * liftFraction,
         finishY: bank - range(0, 13), sweep: spread * range(23, 74),
         travel: spread * range(10, 35), drift: range(7, 21),
         phase: range(0, tau), spin: range(-3, 3), alpha: range(.82, 1),
@@ -110,9 +113,9 @@ export function mountGlobe(root) {
       active = true;
       liftedAt = now;
       const start = now + pickup;
-      release(start + .07, 368, 290);
-      release(start + .51, 448, 330);
-      release(start + .86, 272, 275);
+      release(start + .07, 1104, 290);
+      release(start + .51, 1344, 330);
+      release(start + .86, 816, 275);
     }
     const moving = active && moveGlobe(now);
     const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
