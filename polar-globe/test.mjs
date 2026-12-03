@@ -1,3 +1,4 @@
+import './test-settling.mjs';
 import {spawn} from 'node:child_process';import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';import {randomBytes} from 'node:crypto';
 // Preserve a creator-uploaded public WebM in the next build image when available.

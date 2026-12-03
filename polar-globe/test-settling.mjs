@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {mountGlobe} from './snow.js';
+
+// Drive the same animation callback as a browser, counting the crystals drawn
+// each frame. Include gifts during the lift, the snowfall and the quiet pause.
+let nextFrame, draws = 0;
+const pen = new Proxy({}, {
+  get: (_, name) => name === 'drawImage' ? () => draws++ : () => {}
+});
+const makeCanvas = () => ({getContext: () => pen});
+globalThis.document = {createElement: makeCanvas};
+globalThis.devicePixelRatio = 1;
+globalThis.requestAnimationFrame = fn => {
+  assert.equal(nextFrame, undefined, 'Only one animation loop should be active');
+  nextFrame = fn;
+  return 1;
+};
+const root = {style: {}, clientWidth: 512, querySelector: makeCanvas};
+const galaxy = mountGlobe(root);
+assert.equal(nextFrame, undefined);
+galaxy();
+let wasHeld = false, pickups = 0, lastSnow = -Infinity, gapGiftSent = false;
+for (let ms = 0; ms <= 40000; ms += 20) {
+  if (ms === 300 || ms === 3200) galaxy();
+  if (!nextFrame) break;
+  const run = nextFrame;
+  nextFrame = undefined;
+  draws = 0;
+  run(ms);
+  const held = Boolean(root.style.transform);
+  if (held && !wasHeld) {
+    pickups++;
+    assert.equal(draws, 0, 'A new pickup must start with clear glass');
+    assert(ms - lastSnow >= 900, 'The snow must settle before another pickup');
+  }
+  if (draws) lastSnow = ms;
+  if (ms === 3200) assert(!held && draws > 0, 'Snow should fall after set-down');
+  if (!gapGiftSent && pickups === 1 && !held && !draws && lastSnow > 0) {
+    galaxy();
+    gapGiftSent = true;
+  }
+  wasHeld = held;
+}
+assert(gapGiftSent);
+assert.equal(pickups, 4, 'Every queued Galaxy gets one complete pickup');
+assert.equal(nextFrame, undefined);
+assert.equal(draws, 0);
+assert.equal(root.style.transform, '');
+console.log('PASS: four Galaxy gifts play separately with clear, still glass between shakes.');
