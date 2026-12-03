@@ -90,7 +90,7 @@ export function mountGlobe(root) {
       const floor = snowbankHeight(x + travel) - range(0, 13);
       const sinkSpeed = (43 + 9 * (size - 2)) * range(.86, 1.28);
       const drag = range(.26, .58);
-      // Distance below the crest is v*t�/(t+drag). Solve once for the
+      // Distance below the crest is v*t*t/(t+drag). Solve once for the
       // landing time, so each crystal stops exactly on its patch of snow.
       const crossing = (floor - top) / sinkSpeed;
       const fall = (crossing + Math.sqrt(crossing * crossing + 4 * drag * crossing)) / 2;
