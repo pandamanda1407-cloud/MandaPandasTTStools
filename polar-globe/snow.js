@@ -18,6 +18,10 @@ function smooth(u) {
   return u * u * (3 - 2 * u);
 }
 
+function snowbankHeight(x) {
+  return 363 - 34 * ((x - 255) / 145) ** 2;
+}
+
 function offsetAt(points, seconds) {
   for (let i = 1; i < points.length; i++) {
     const [end, to] = points[i];
@@ -72,24 +76,31 @@ export function mountGlobe(root) {
   function release(at, count, lift) {
     for (let i = 0; i < count; i++) {
       const x = range(100, 410);
-      const bank = 363 - 34 * ((x - 255) / 145) ** 2;
-      const y = bank - range(0, 15);
+      const y = snowbankHeight(x) - range(0, 15);
       const start = at + range(0, .18);
       const rise = range(.57, 1.36);
-      const fall = range(2.5, 4.3);
-      const landed = start + rise + fall;
       const roll = Math.random();
+      const size = roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5;
       const spread = range(-1, 1);
       // Lift some snow close to the rim while the rest fills the space
       // around the bear and above the snowbank.
       const liftFraction = i % 3 === 0 ? range(.76, 1) : range(.18, 1);
+      const top = y - Math.min(lift, y - range(41, 66)) * liftFraction;
+      const travel = spread * range(12, 42);
+      const floor = snowbankHeight(x + travel) - range(0, 13);
+      const sinkSpeed = (43 + 9 * (size - 2)) * range(.86, 1.28);
+      const drag = range(.26, .58);
+      // Distance below the crest is v*t�/(t+drag). Solve once for the
+      // landing time, so each crystal stops exactly on its patch of snow.
+      const crossing = (floor - top) / sinkSpeed;
+      const fall = (crossing + Math.sqrt(crossing * crossing + 4 * drag * crossing)) / 2;
+      const landed = start + rise + fall;
       particles.push({
-        x, y, start, rise, fall, landed, end: landed + .40,
-        top: y - Math.min(lift, y - range(41, 66)) * liftFraction,
-        finishY: bank - range(0, 13), sweep: spread * range(23, 74),
-        travel: spread * range(10, 35), drift: range(7, 21),
+        x, y, size, top, floor, start, rise, fall, landed, end: landed + .40,
+        sinkSpeed, drag, travel, swirl: range(22, 40),
+        flowPhase: (x - 255) / 76 + range(-.28, .28),
+        flutter: range(2, 6) * (5 / size), flutterRate: range(1.10, 2.30),
         phase: range(0, tau), spin: range(-3, 3), alpha: range(.82, 1),
-        size: roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5,
         turns: sprites[i % sprites.length]
       });
     }
@@ -136,15 +147,24 @@ export function mountGlobe(root) {
       // Once a flake touches the bank, its position and spin stay fixed
       // while it blends into the snow already on the ground.
       const flight = Math.min(age, p.rise + p.fall);
-      const rise = Math.min(1, flight / p.rise);
-      const fall = Math.min(1, Math.max(0, (flight - p.rise) / p.fall));
-      const y = p.y + (p.top - p.y) * Math.sin(rise * Math.PI / 2)
-        + (p.finishY - p.top) * smooth(fall);
-      const x = p.x + p.travel * rise + p.sweep * Math.sin(rise * Math.PI)
-        + p.drift * (Math.sin(p.phase + flight * 2) - Math.sin(p.phase)) * Math.min(1, flight * 2) * (1 - smooth(fall));
+      const sinking = Math.max(0, flight - p.rise);
+      const y = flight < p.rise
+        ? p.y + (p.top - p.y) * Math.sin(flight / p.rise * Math.PI / 2)
+        : Math.min(p.floor, p.top + p.sinkSpeed * sinking * sinking / (sinking + p.drag));
+      // Nearby crystals share the initial current. As it dies away, each
+      // flake retains a small individual flutter until it reaches the bank.
+      const carry = flight / (flight + .65);
+      const current = p.swirl * (Math.sin(p.flowPhase + 1.35 * flight) - Math.sin(p.flowPhase))
+        / (1 + .28 * flight * flight);
+      const flutter = p.flutter * (Math.sin(p.phase + p.flutterRate * flight) - Math.sin(p.phase));
+      const clearance = Math.max(0, 1 - sinking / p.fall);
+      const x = p.x + p.travel * smooth(Math.min(1, flight / (p.rise + p.fall)))
+        + carry * (current + flutter) * smooth(Math.min(1, 4 * clearance));
       const wall = 189 * Math.sqrt(Math.max(0, 1 - ((y - 224) / 193) ** 2));
       const insideX = 255 + wall * Math.tanh(1.22 * (x - 255) / Math.max(1, wall));
-      const turn = Math.floor((p.phase + flight * p.spin) * 6 * crystalAngles / tau);
+      const angle = p.phase + p.spin * (2 * carry + .18 * flight)
+        + .30 * Math.sin(p.phase + p.flutterRate * flight);
+      const turn = Math.floor(angle * 6 * crystalAngles / tau);
       const sprite = p.turns[((turn % crystalAngles) + crystalAngles) % crystalAngles];
       ctx.globalAlpha = p.alpha * Math.min(1, age / .12, (p.end - now) / (p.end - p.landed));
       ctx.drawImage(sprite, insideX - p.size / 2, y - p.size / 2, p.size, p.size);
