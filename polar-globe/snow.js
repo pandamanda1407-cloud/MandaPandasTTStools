@@ -2,10 +2,14 @@ const pickup = .68;
 const wrist = 1.32;
 const setDown = .78;
 const quietAfterLanding = .90;
-// Offsets from the held position, in artwork pixels. Vertical turns fall
-// between the horizontal ones so the hand traces a shallow, continuous arc.
-const across = [[0,0],[.32,12],[.78,-11],[wrist,0]];
-const bob = [[0,0],[.20,-2.8],[.54,1.7],[.99,-1.4],[wrist,0]];
+// The base stays above its resting position throughout both wrist strokes.
+// Heights are measured in pixels in the original 512-pixel artwork.
+const verticalMotion = [
+  [0, 0], [pickup, -20],
+  [pickup + .26, -5], [pickup + .54, -28],
+  [pickup + .84, -7], [pickup + 1.10, -24],
+  [pickup + wrist, -17], [pickup + wrist + setDown, 0]
+];
 const tau = Math.PI * 2;
 const crystalAngles = 8;
 const range = (min, max) => min + Math.random() * (max - min);
@@ -65,7 +69,7 @@ export function mountGlobe(root) {
   let active = false;
   let animationFrame = 0;
 
-  function release(at, count, direction, lift) {
+  function release(at, count, lift) {
     for (let i = 0; i < count; i++) {
       const x = range(100, 410);
       const bank = 363 - 34 * ((x - 255) / 145) ** 2;
@@ -75,11 +79,12 @@ export function mountGlobe(root) {
       const fall = range(2.5, 4.3);
       const landed = start + rise + fall;
       const roll = Math.random();
+      const spread = range(-1, 1);
       particles.push({
         x, y, start, rise, fall, landed, end: landed + .40,
         top: y - Math.min(lift, y - range(41, 66)) * range(.22, 1),
-        finishY: bank - range(0, 13), sweep: direction * range(23, 74),
-        travel: direction * range(10, 35), drift: range(7, 21),
+        finishY: bank - range(0, 13), sweep: spread * range(23, 74),
+        travel: spread * range(10, 35), drift: range(7, 21),
         phase: range(0, tau), spin: range(-3, 3), alpha: range(.82, 1),
         size: roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5,
         turns: sprites[i % sprites.length]
@@ -89,24 +94,12 @@ export function mountGlobe(root) {
 
   function moveGlobe(now) {
     const elapsed = now - liftedAt;
-    const lowerAt = pickup + wrist;
-    if (elapsed >= lowerAt + setDown) {
+    if (elapsed >= pickup + wrist + setDown) {
       root.style.transform = '';
       return false;
     }
-    let held = 1, x = 0, y = 0;
-    if (elapsed < pickup) {
-      held = smooth(elapsed / pickup);
-    } else if (elapsed < lowerAt) {
-      const age = elapsed - pickup;
-      x = offsetAt(across, age);
-      y = offsetAt(bob, age);
-    } else {
-      held = 1 - smooth((elapsed - lowerAt) / setDown);
-    }
-    x -= 2 * held;
-    y -= 24 * held;
-    root.style.transform = 'translate(' + x * 100 / 512 + '%,' + y * 100 / 512 + '%) scale(' + (1 + .009 * held) + ')';
+    const y = offsetAt(verticalMotion, elapsed);
+    root.style.transform = 'translateY(' + y * 100 / 512 + '%)';
     return true;
   }
 
@@ -117,9 +110,9 @@ export function mountGlobe(root) {
       active = true;
       liftedAt = now;
       const start = now + pickup;
-      release(start + .07, 368, -1, 290);
-      release(start + .39, 448, 1, 330);
-      release(start + .83, 272, -1, 275);
+      release(start + .07, 368, 290);
+      release(start + .51, 448, 330);
+      release(start + .86, 272, 275);
     }
     const moving = active && moveGlobe(now);
     const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
