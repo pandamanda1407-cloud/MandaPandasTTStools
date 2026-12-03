@@ -68,7 +68,7 @@ function giftReceipt(data,roomGifts){
  // streakable gift. Never discard an ordinary gift for lacking a username.
  if(kind===1&&!cumulative&&!Number(data.repeatEnd))return null;
  const event=cumulative?'combo:'+streakSender+':'+giftId+':'+group:msg?'gift:'+msg:randomUUID();
- return {event,quantity:count,cumulative,giftId,name,sender,senderId,senderHandle,displayName,
+ return {event,observedAt:Date.now(),quantity:count,cumulative,giftId,name,sender,senderId,senderHandle,displayName,
   coins:Number(gift.diamondCount||details.diamondCount||info.diamond_count||info.diamondCount||0)};
 }
 function listen(row){
