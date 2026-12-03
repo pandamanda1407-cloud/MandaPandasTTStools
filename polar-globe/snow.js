@@ -1,22 +1,23 @@
-// Horizontal travel in the artwork's 512-pixel coordinate system.
-// A short pull to the left anticipates the first large stroke.
-const strokes = [
-  [0, 0], [.23, -10], [.44, 28], [.49, 28], [.73, -26],
-  [.78, -26], [1.01, 21], [1.24, -14], [1.45, 7], [1.69, 0]
-];
-const shakeDuration = strokes[strokes.length - 1][0];
+const pickup = .68;
+const wrist = 1.82;
+const setDown = .78;
+// Offsets from the held position, in artwork pixels. Vertical turns fall
+// between the horizontal ones so the hand traces a shallow, continuous arc.
+const across = [[0,0],[.28,12],[.62,-11],[1.00,10],[1.37,-7],[1.64,2],[wrist,0]];
+const bob = [[0,0],[.15,-2.8],[.46,1.7],[.81,-2.2],[1.17,1.1],[1.54,-1.3],[wrist,0]];
 const tau = Math.PI * 2;
 const range = (min, max) => min + Math.random() * (max - min);
 
-function offsetAt(seconds, initialOffset) {
-  if (seconds < 0 || seconds >= shakeDuration) return 0;
-  for (let i = 1; i < strokes.length; i++) {
-    const [end, to] = strokes[i];
+function smooth(u) {
+  return u * u * (3 - 2 * u);
+}
+
+function offsetAt(points, seconds) {
+  for (let i = 1; i < points.length; i++) {
+    const [end, to] = points[i];
     if (seconds > end) continue;
-    const [start, previous] = strokes[i - 1];
-    const from = i === 1 ? initialOffset : previous;
-    const u = (seconds - start) / (end - start);
-    return from + (to - from) * u * u * (3 - 2 * u);
+    const [start, from] = points[i - 1];
+    return from + (to - from) * smooth((seconds - start) / (end - start));
   }
   return 0;
 }
@@ -47,8 +48,10 @@ export function mountGlobe(root) {
   const ctx = canvas.getContext('2d');
   const sprites = ['#fff', '#e8f7ff'].map(crystalSprite);
   let particles = [];
-  let lastGift = -Infinity;
-  let initialOffset = 0;
+  let liftedAt = -Infinity;
+  let shakeCount = 0;
+  let nextPickup = 0;
+  let lastFlurry = -1;
   let animationFrame = 0;
 
   function release(at, count, direction, lift) {
@@ -63,8 +66,8 @@ export function mountGlobe(root) {
       particles.push({
         x, y, start, rise, fall, end: start + rise + fall,
         top: Math.max(55, y - lift * range(.30, 1)),
-        finishY: bank - range(0, 13), sweep: direction * range(27, 80),
-        travel: direction * range(12, 39), drift: range(5, 18),
+        finishY: bank - range(0, 13), sweep: direction * range(15, 44),
+        travel: direction * range(8, 23), drift: range(5, 15),
         phase: range(0, tau), spin: range(-3, 3), alpha: range(.74, 1),
         size: roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5,
         sprite: sprites[i % sprites.length]
@@ -72,11 +75,51 @@ export function mountGlobe(root) {
     }
   }
 
+  function lift(now, count) {
+    liftedAt = now;
+    shakeCount = count;
+    nextPickup = 0;
+    lastFlurry = -1;
+  }
+
+  function moveGlobe(now) {
+    let elapsed = now - liftedAt;
+    let lowerAt = pickup + shakeCount * wrist;
+    if (elapsed >= lowerAt + setDown) {
+      root.style.transform = '';
+      if (!nextPickup) return false;
+      lift(now, nextPickup);
+      elapsed = 0;
+      lowerAt = pickup + shakeCount * wrist;
+    }
+    let held = 1, x = 0, y = 0;
+    if (elapsed < pickup) {
+      held = smooth(elapsed / pickup);
+    } else if (elapsed < lowerAt) {
+      const cycle = Math.floor((elapsed - pickup) / wrist);
+      const age = elapsed - pickup - cycle * wrist;
+      x = offsetAt(across, age);
+      y = offsetAt(bob, age);
+      if (cycle !== lastFlurry) {
+        lastFlurry = cycle;
+        const start = liftedAt + pickup + cycle * wrist;
+        release(start + .07, 47, -1, 175);
+        release(start + .34, 55, 1, 228);
+        release(start + .70, 40, -1, 193);
+        release(start + 1.08, 27, 1, 154);
+      }
+    } else {
+      held = 1 - smooth((elapsed - lowerAt) / setDown);
+    }
+    x -= 2 * held;
+    y -= 24 * held;
+    root.style.transform = 'translate(' + x * 100 / 512 + '%,' + y * 100 / 512 + '%) scale(' + (1 + .009 * held) + ')';
+    return true;
+  }
+
   function frame(stamp) {
     const now = stamp / 1000;
-    const elapsed = now - lastGift;
-    const offset = offsetAt(elapsed, initialOffset);
-    root.style.transform = offset ? 'translateX(' + (offset * 100 / 512) + '%)' : '';
+    const moving = moveGlobe(now);
     const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
     if (canvas.width !== dim) canvas.width = canvas.height = dim;
     ctx.setTransform(dim / 512, 0, 0, dim / 512, 0, 0);
@@ -107,18 +150,15 @@ export function mountGlobe(root) {
       ctx.restore();
     }
     ctx.restore();
-    animationFrame = particles.length || elapsed < shakeDuration ? requestAnimationFrame(frame) : 0;
+    animationFrame = particles.length || moving ? requestAnimationFrame(frame) : 0;
   }
 
   return function shake() {
     const now = performance.now() / 1000;
-    initialOffset = offsetAt(now - lastGift, initialOffset);
-    lastGift = now;
-    particles = particles.filter(p => p.end > now).slice(-400);
-    // Snow drags behind the glass on each forceful change of direction.
-    release(now + .25, 85, -1, 222);
-    release(now + .50, 95, 1, 283);
-    release(now + .80, 65, -1, 231);
+    const lowerAt = liftedAt + pickup + shakeCount * wrist;
+    if (now < lowerAt) shakeCount++;
+    else if (now < lowerAt + setDown) nextPickup++;
+    else lift(now, nextPickup + 1);
     if (!animationFrame) animationFrame = requestAnimationFrame(frame);
   };
 }

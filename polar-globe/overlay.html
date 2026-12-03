@@ -8,7 +8,8 @@
     * {box-sizing:border-box}
     html,body {margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
     body {display:grid;place-items:center}
-    main {position:relative;width:min(100vh,100vw);aspect-ratio:1}
+    /* Leave room above the rim for the pickup in a tightly cropped source. */
+    main {position:relative;top:min(1.75vh,1.75vw);width:min(100vh,100vw);aspect-ratio:1;transform-origin:50% 35%}
     img,canvas,iframe {position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
     [hidden] {display:none!important}
   </style>
