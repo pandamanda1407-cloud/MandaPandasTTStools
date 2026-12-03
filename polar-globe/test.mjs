@@ -16,4 +16,14 @@ try{let health;for(let n=0;n<100;n++){try{health=await (await fetch(origin+'/hea
  const html=await (await fetch(origin+'/overlay')).text();assert.match(html,/background:transparent/);assert.match(html,/polar-bear.webm/);
  if(health.mode==='hosted'){const art=await fetch(origin+'/polar-bear.webm',{headers:{Range:'bytes=0-7'}});assert.equal(art.status,206);assert.equal((await art.arrayBuffer()).byteLength,8);}else{assert.match(html,/127\.0\.0\.1:17482/);}
  feed=await fetch(origin+'/events',{signal:AbortSignal.timeout(5000)});const reader=feed.body.getReader();await reader.read();assert.equal((await fetch(origin+'/gift/galaxy/invalid',{method:'POST'})).status,404);
- assert.equal((await fetch(origin+'/gift/galaxy/'+key,{method:'POST'})).status,204);assert.match(new TextDecoder().decode((await reader.read()).value),/event: galaxy/);await reader.cancel();console.log('PASS: transparent overlay, artwork routing, protected webhook and Galaxy event delivery.');}finally{child.kill('SIGTERM');}
+ const hook=origin+'/gift/galaxy/'+key;
+ const preflight=await fetch(hook,{method:'OPTIONS',headers:{Origin:'https://tikops.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+ assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),'*');
+ assert.equal((await fetch(hook,{method:'HEAD'})).status,405);
+ assert.equal((await fetch(origin+'/gift/galaxy/invalid')).status,404);
+ let previous=0;
+ for(const method of ['GET','POST']){
+   const result=await fetch(hook,{method});assert.equal(result.status,200);assert.equal((await result.json()).ok,true);
+   const msg=new TextDecoder().decode((await reader.read()).value);assert.equal((msg.match(/event: galaxy/g)||[]).length,1);
+   const id=Number(msg.match(/id: (\d+)/)[1]);assert(id>previous);previous=id;
+ }await reader.cancel();console.log('PASS: transparent overlay, artwork routing, protected webhook and Galaxy event delivery.');}finally{child.kill('SIGTERM');}

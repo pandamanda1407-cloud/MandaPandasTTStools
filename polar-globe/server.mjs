@@ -30,10 +30,21 @@ async function handle(req,res){
  if(path.startsWith('/gift/galaxy/')){
    const token=path.slice('/gift/galaxy/'.length);
    if(!credentialsMatch(token))return send(res,404,'');
-   if(req.method!=='POST')return send(res,405,'Use POST');
+   // Desktop webhook actions can issue a plain GET. Other clients use POST.
+   res.setHeader('Access-Control-Allow-Origin','*');
+   if(req.method==='OPTIONS'){
+     res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+     res.setHeader('Access-Control-Allow-Headers','Content-Type');
+     return send(res,204,'');
+   }
+   if(req.method!=='GET' && req.method!=='POST'){
+     res.setHeader('Allow','GET, POST, OPTIONS');
+     return send(res,405,'Use GET or POST');
+   }
    latest=Math.max(latest+1,Date.now());lastActive=Date.now();
    for(const p of peers)p.write('id: '+latest+'\nevent: galaxy\ndata: {}\n\n');
-   return send(res,204,'');
+   console.log('Galaxy webhook accepted via '+req.method+'; overlay connections='+peers.size);
+   return send(res,200,JSON.stringify({ok:true}),'application/json');
  }
  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'');
  if(path==='/health'||path==='/ready'){if(!artwork)await refresh();return send(res,200,JSON.stringify({app:'polar-bear-galaxy',artworkBytes:artwork?.length??0,mode:artwork?'hosted':'desktop',ready:true}),'application/json');}
