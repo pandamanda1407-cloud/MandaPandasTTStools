@@ -3,7 +3,7 @@ import {mountGlobe} from './snow.js';
 
 // Drive the same animation callback as a browser, counting the crystals drawn
 // each frame. Include gifts during the lift, the snowfall and the quiet pause.
-let nextFrame, draws = 0;
+let nextFrame, draws = 0, peakDraws = 0;
 const pen = new Proxy({}, {
   get: (_, name) => name === 'drawImage' ? () => draws++ : () => {}
 });
@@ -27,6 +27,7 @@ for (let ms = 0; ms <= 40000; ms += 20) {
   nextFrame = undefined;
   draws = 0;
   run(ms);
+  peakDraws = Math.max(peakDraws, draws);
   const held = Boolean(root.style.transform);
   if (held && !wasHeld) {
     pickups++;
@@ -42,6 +43,7 @@ for (let ms = 0; ms <= 40000; ms += 20) {
   wasHeld = held;
 }
 assert(gapGiftSent);
+assert(peakDraws >= 1000, 'A Galaxy should fill the globe with at least a thousand crystals');
 assert.equal(pickups, 4, 'Every queued Galaxy gets one complete pickup');
 assert.equal(nextFrame, undefined);
 assert.equal(draws, 0);

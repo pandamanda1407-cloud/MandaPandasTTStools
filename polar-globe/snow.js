@@ -7,6 +7,7 @@ const quietAfterLanding = .90;
 const across = [[0,0],[.32,12],[.78,-11],[wrist,0]];
 const bob = [[0,0],[.20,-2.8],[.54,1.7],[.99,-1.4],[wrist,0]];
 const tau = Math.PI * 2;
+const crystalAngles = 8;
 const range = (min, max) => min + Math.random() * (max - min);
 
 function smooth(u) {
@@ -23,31 +24,40 @@ function offsetAt(points, seconds) {
   return 0;
 }
 
-function crystalSprite(color) {
+function crystalSprite(color, angle) {
   const sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 64;
+  sprite.width = sprite.height = 24;
   const pen = sprite.getContext('2d');
-  pen.translate(32, 32);
+  pen.translate(12, 12);
+  pen.rotate(angle);
   pen.strokeStyle = color;
-  pen.lineWidth = 5;
+  pen.lineWidth = 2.1;
   pen.lineCap = 'round';
   for (let branch = 0; branch < 6; branch++) {
     pen.rotate(tau / 6);
     pen.beginPath();
     pen.moveTo(0, 0);
-    pen.lineTo(0, -26);
-    pen.moveTo(-7, -20);
-    pen.lineTo(0, -12);
-    pen.lineTo(7, -20);
+    pen.lineTo(0, -9.8);
+    pen.moveTo(-2.8, -7.6);
+    pen.lineTo(0, -4.6);
+    pen.lineTo(2.8, -7.6);
     pen.stroke();
   }
+  pen.beginPath();
+  pen.arc(0, 0, 2.6, 0, tau);
+  pen.fillStyle = color;
+  pen.fill();
   return sprite;
 }
 
 export function mountGlobe(root) {
   const canvas = root.querySelector('canvas');
   const ctx = canvas.getContext('2d');
-  const sprites = ['#fff', '#e8f7ff'].map(crystalSprite);
+  // Six identical arms repeat every 60 degrees. Cache the turns so an entire
+  // globe of spinning crystals can draw without rotating the canvas per flake.
+  const sprites = ['#fff', '#e8f7ff'].map(color =>
+    Array.from({length: crystalAngles}, (_, i) => crystalSprite(color, i * tau / (6 * crystalAngles)))
+  );
   let particles = [];
   let liftedAt = -Infinity;
   let pendingGifts = 0;
@@ -57,22 +67,22 @@ export function mountGlobe(root) {
 
   function release(at, count, direction, lift) {
     for (let i = 0; i < count; i++) {
-      const x = range(111, 401);
+      const x = range(100, 410);
       const bank = 363 - 34 * ((x - 255) / 145) ** 2;
       const y = bank - range(0, 15);
-      const start = at + range(0, .10);
-      const rise = range(.66, 1.20);
+      const start = at + range(0, .18);
+      const rise = range(.57, 1.36);
       const fall = range(2.5, 4.3);
       const landed = start + rise + fall;
       const roll = Math.random();
       particles.push({
         x, y, start, rise, fall, landed, end: landed + .40,
-        top: Math.max(55, y - lift * range(.30, 1)),
-        finishY: bank - range(0, 13), sweep: direction * range(15, 44),
-        travel: direction * range(8, 23), drift: range(5, 15),
-        phase: range(0, tau), spin: range(-3, 3), alpha: range(.74, 1),
+        top: y - Math.min(lift, y - range(41, 66)) * range(.22, 1),
+        finishY: bank - range(0, 13), sweep: direction * range(23, 74),
+        travel: direction * range(10, 35), drift: range(7, 21),
+        phase: range(0, tau), spin: range(-3, 3), alpha: range(.82, 1),
         size: roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5,
-        sprite: sprites[i % sprites.length]
+        turns: sprites[i % sprites.length]
       });
     }
   }
@@ -107,9 +117,9 @@ export function mountGlobe(root) {
       active = true;
       liftedAt = now;
       const start = now + pickup;
-      release(start + .07, 47, -1, 175);
-      release(start + .39, 55, 1, 228);
-      release(start + .83, 34, -1, 175);
+      release(start + .07, 368, -1, 290);
+      release(start + .39, 448, 1, 330);
+      release(start + .83, 272, -1, 275);
     }
     const moving = active && moveGlobe(now);
     const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
@@ -137,12 +147,11 @@ export function mountGlobe(root) {
       const x = p.x + p.travel * rise + p.sweep * Math.sin(rise * Math.PI)
         + p.drift * (Math.sin(p.phase + flight * 2) - Math.sin(p.phase)) * Math.min(1, flight * 2) * (1 - smooth(fall));
       const wall = 189 * Math.sqrt(Math.max(0, 1 - ((y - 224) / 193) ** 2));
-      ctx.save();
-      ctx.translate(255 + wall * Math.tanh((x - 255) / Math.max(1, wall)), y);
-      ctx.rotate(p.phase + flight * p.spin);
+      const insideX = 255 + wall * Math.tanh(1.22 * (x - 255) / Math.max(1, wall));
+      const turn = Math.floor((p.phase + flight * p.spin) * 6 * crystalAngles / tau);
+      const sprite = p.turns[((turn % crystalAngles) + crystalAngles) % crystalAngles];
       ctx.globalAlpha = p.alpha * Math.min(1, age / .12, (p.end - now) / (p.end - p.landed));
-      ctx.drawImage(p.sprite, -p.size / 2, -p.size / 2, p.size, p.size);
-      ctx.restore();
+      ctx.drawImage(sprite, insideX - p.size / 2, y - p.size / 2, p.size, p.size);
     }
     ctx.restore();
     if (active && !moving && particles.length === 0) {
