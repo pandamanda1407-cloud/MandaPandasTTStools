@@ -26,9 +26,13 @@ for(const age of [0,1]){
  const pose=createCanvas(160,160);
  Object.assign(bird,{canvas,entry:createCanvas(160,160),pose,ctx:pose.getContext('2d'),screen:canvas.getContext('2d'),age,hatchAge:0,restPosition:0,images:new Map(),queue:[],fx:[],clock:0,nextPractice:999,nextWave:999,nextToddlerMove:999});
  const key=age?'toddlerLevelUp':'levelUp',clip=c.clips[key];
- const atlas=await loadImage(await asset('/clips/'+key+'.webp',true));
- Object.defineProperty(atlas,'complete',{value:true});Object.defineProperty(atlas,'naturalWidth',{value:atlas.width});
- bird.sheetFor=()=>atlas;bird.drawGround=()=>{};bird.featherStage=()=>0;
+ const textures=new Map();
+ for(const clipKey of [key,age?'toddlerWatch':'watch']){
+   const atlas=await loadImage(await asset('/clips/'+clipKey+'.webp',true));
+   Object.defineProperty(atlas,'complete',{value:true});
+   Object.defineProperty(atlas,'naturalWidth',{value:atlas.width});textures.set(clipKey,atlas);
+ }
+ bird.sheetFor=name=>textures.get(name);bird.drawGround=()=>{};bird.featherStage=()=>0;
  bird.enqueue('levelUp',age);
  assert.equal(bird.key,key); assert.equal(bird.choreography.paper.length,296);
  const seen=[];
