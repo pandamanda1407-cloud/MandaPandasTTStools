@@ -27,13 +27,13 @@ assert.equal(nextFrame, undefined);
 galaxy();
 let wasHeld = false, pickups = 0, lastSnow = -Infinity, gapGiftSent = false;
 const firstStroke = new Map();
-for (let ms = 0; ms <= 60000; ms += 20) {
+for (let ms = 0; ms <= 125000; ms += ms < 3000 ? 20 : 50) {
   if (ms === 300 || ms === 3200) galaxy();
   if (!nextFrame) break;
   const run = nextFrame;
   nextFrame = undefined;
   draws = 0;
-  sampleDescent = ms === 6500;
+  sampleDescent = ms === 13000;
   run(ms);
   peakDraws = Math.max(peakDraws, draws);
   const held = Boolean(root.style.transform);
@@ -62,6 +62,7 @@ assert(firstStroke.get(680) < -15, 'Lift before the wrist movement');
 assert(firstStroke.get(940) - firstStroke.get(1220) > 18, 'A visible upward stroke');
 assert(firstStroke.get(1520) - firstStroke.get(1220) > 18, 'A visible downward stroke');
 assert.equal(peakDraws, 3264, 'The three snow releases should be visible together at peak density');
+assert(lingering.reduce((total, count) => total + count, 0) > 250, 'Snow should still be drifting through mid-globe thirteen seconds after the gift');
 assert(lingering[2] > 20 && lingering[2] > 4 * lingering[5], 'Fine crystals should still be aloft after larger flakes have mostly landed');
 assert.equal(pickups, 4, 'Every queued Galaxy gets one complete pickup');
 assert.equal(nextFrame, undefined);
