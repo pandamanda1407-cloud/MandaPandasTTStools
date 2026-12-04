@@ -32,8 +32,16 @@ client.on('gift',e=>{
   const transaction=streak&&group?'combo/'+(who.userId||who.handle)+'/'+giftId+'/'+group:
     id(e.orderId)||id(e.common?.msgId)||id(e.event?.msgId)||id(e.msgId)||id(e.logId)||(group?'combo/'+(who.userId||who.handle)+'/'+giftId+'/'+group:'');
   const quantity=Number(e.repeatCount??e.comboCount??1);
+  // Decoded gift packets use zero for an omitted price; the room catalog has the unit value.
+  const packetCoins=Number(e.gift?.diamondCount||details.diamondCount);
+  const unitCoins=packetCoins>0?packetCoins:(extra?.diamond_count??extra?.diamondCount);
+  const banner=e.gift?.giftPanelBanner?.displayText;
+  const catalogBanner=extra?.giftPanelBanner?.displayText??extra?.gift_panel_banner?.display_text;
+  const themeText=[e.gift?.describe,extra?.describe,banner?.key,banner?.defaultPattern,
+    catalogBanner?.key,catalogBanner?.defaultPattern,catalogBanner?.default_pattern]
+    .filter(value=>typeof value==='string').map(value=>value.slice(0,160)).join(' ');
   emit({type:'gift',room:room()||id(e.common?.roomId),giftId,name:e.gift?.name||details.giftName||details.name||extra?.name||'',
-    diamonds:e.gift?.diamondCount??details.diamondCount??extra?.diamond_count??extra?.diamondCount,
+    diamonds:unitCoins,themeText,
     count:Number.isSafeInteger(quantity)&&quantity>0?quantity:1,transaction,...who});
 });
 client.on('chat',e=>{
