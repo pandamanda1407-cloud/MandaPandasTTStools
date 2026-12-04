@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {TikTokLiveConnection,WebcastEvent,ControlEvent} from 'tiktok-live-connector';
 const site=new URL(process.env.TREE_SITE).origin,secret=process.env.TREE_RELAY_SECRET;
 if(!secret)throw new Error('Missing relay configuration');
-const overlayPage="<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Vintage Twinkle · Stream overlay</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}vintage-tree{display:block;width:100%;height:100%}vintage-tree[hidden]{display:none}</style><vintage-tree hidden train-audio role=\"img\" aria-label=\"Christmas gift goal tree\"></vintage-tree><script type=\"module\" src=\"/tree.js?v=28\"></script><script>\nconst token=location.hash.slice(1),tree=document.querySelector('vintage-tree');let last=0;\nasync function refresh(){let delay=2500;try{\n const r=await fetch('/api/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(9000)});\n if(r.status===404||r.status===403){last=0;tree.hidden=true;return}if(!r.ok)throw Error();\n const s=await r.json();if(!s.goal)throw Error();tree.setAttribute('ornaments',JSON.stringify(s.ornaments||[]));tree.setAttribute('star-name',s.starName||'');tree.toggleAttribute('star-leader',!!s.starHasLeader);tree.setAttribute('frame-layout',JSON.stringify(s.frameLayout||{}));tree.toggleAttribute('snow-enabled',!!s.snow);tree.setAttribute('snow-start',s.snow?s.completedAt||0:0);tree.setAttribute('snow-until',s.renewAt||0);if(s.showCounter&&s.counterText)tree.setAttribute('counter-text',s.counterText);else tree.removeAttribute('counter-text');tree.setAttribute('tree-size',s.treeSize||'medium');\n tree.setAttribute('counter-font',s.counterFont||'basic');tree.setAttribute('counter-size',s.counterSize||100);tree.setAttribute('counter-color',s.counterColor||'#fff8e8');\n tree.setAttribute('tree-style',s.treeStyle||'vintage');tree.setAttribute('led-mode',s.ledMode||'rainbow');tree.setAttribute('led-color',s.ledColor||'#ab70ff');tree.setAttribute('sections',s.sections);tree.setAttribute('step',Math.min(s.sections,Math.floor(s.count*s.sections/s.goal)));tree.hidden=false;customElements.whenDefined('vintage-tree').then(()=>tree.dispatchEvent(new CustomEvent('twinkle-train-state',{detail:s.trainRide})));last=Date.now();if(s.renewAt>last)delay=Math.min(delay,s.renewAt-last+30)\n}catch{if(Date.now()-last>120000)tree.hidden=true}finally{setTimeout(refresh,delay)}}\nif(/^[a-f0-9]{32}$/.test(token))refresh();\n</script></html>\n";
+const overlayPage="<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Vintage Twinkle · Stream overlay</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}vintage-tree{display:block;width:100%;height:100%}vintage-tree[hidden]{display:none}</style><vintage-tree hidden train-audio role=\"img\" aria-label=\"Christmas gift goal tree\"></vintage-tree><script type=\"module\" src=\"/tree.js?v=50\"></script><script>\nconst token=location.hash.slice(1),tree=document.querySelector('vintage-tree');let last=0;\nasync function refresh(){let delay=2500;try{\n const r=await fetch('/api/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(9000)});\n if(r.status===404||r.status===403){last=0;tree.hidden=true;return}if(!r.ok)throw Error();\n const s=await r.json();if(!s.goal)throw Error();tree.setAttribute('ornaments',JSON.stringify(s.ornaments||[]));tree.setAttribute('star-look',JSON.stringify(s.starLook||{}));tree.setAttribute('star-name',s.starName||'');tree.toggleAttribute('star-leader',!!s.starHasLeader);tree.setAttribute('frame-layout',JSON.stringify(s.frameLayout||{}));tree.toggleAttribute('snow-enabled',!!s.snow);tree.setAttribute('snow-start',s.snow?s.completedAt||0:0);tree.setAttribute('snow-until',s.renewAt||0);if(s.showCounter&&s.counterText)tree.setAttribute('counter-text',s.counterText);else tree.removeAttribute('counter-text');tree.setAttribute('tree-size',s.treeSize||'medium');\n tree.setAttribute('counter-font',s.counterFont||'basic');tree.setAttribute('counter-size',s.counterSize||100);tree.setAttribute('counter-color',s.counterColor||'#fff8e8');\n tree.setAttribute('tree-style',s.treeStyle||'vintage');tree.setAttribute('led-mode',s.ledMode||'rainbow');tree.setAttribute('led-color',s.ledColor||'#ab70ff');tree.setAttribute('sections',s.sections);tree.setAttribute('step',Math.min(s.sections,Math.floor(s.count*s.sections/s.goal)));tree.hidden=false;customElements.whenDefined('vintage-tree').then(()=>tree.dispatchEvent(new CustomEvent('twinkle-train-state',{detail:s.trainRide})));last=Date.now();if(s.renewAt>last)delay=Math.min(delay,s.renewAt-last+30)\n}catch{if(Date.now()-last>120000)tree.hidden=true}finally{setTimeout(refresh,delay)}}\nif(/^[a-f0-9]{32}$/.test(token))refresh();\n</script></html>\n";
 const feeds=new Map();
 let storageReady=false;
 async function call(payload){
@@ -81,13 +81,13 @@ function listen(row){
   try{
    while(queue.length&&!stopped){
     const head=queue[0];
-    if(head.action==='room'){
-     await call({action:'room',session:row.session,room:head.room});
+    if(head.action){
+     await call({...head,session:row.session});
      queue.shift();continue;
     }
     const batch=[];
     for(const item of queue){
-     if(item.action==='room'||item.room!==head.room||batch.length===50)break;
+     if(item.action||item.room!==head.room||batch.length===50)break;
      batch.push(item.event);
     }
     const result=await call({action:'gifts',session:row.session,room:head.room,events:batch});
@@ -106,7 +106,7 @@ function listen(row){
   socket=conn;let closed=false,room='';
   const early=[],roomGifts=new Map();
   function drainEarly(){
-   for(const event of early)queue.push({room,event});
+   for(const item of early)if(room||item.event)queue.push({room,...item});
    early.length=0;
   }
   function registerRoom(data){
@@ -138,7 +138,20 @@ function listen(row){
    if(stopped||closed)return;
    registerRoom(data);
    const event=giftReceipt(data,roomGifts);
-   if(event){if(room)queue.push({room,event});else early.push(event)}
+   if(event){if(room)queue.push({room,event});else early.push({event})}
+   void flush();
+  });
+  conn.on(WebcastEvent.CHAT,data=>{
+   if(stopped||closed||!row.resetSenderId||typeof data.comment!=='string'||data.comment.trim()!=='!reset')return;
+   // TikTok IDs exceed JavaScript's safe integer range. Ignore imprecise numbers.
+   const numericId=(...parts)=>parts.filter(v=>typeof v!=='number'||Number.isSafeInteger(v))
+    .map(v=>String(v??'')).find(v=>/^[1-9]\d{0,31}$/.test(v));
+   const senderId=numericId(data.user?.userId,data.user?.idStr,data.user?.id,data.userId);
+   const messageId=numericId(data.common?.msgId,data.event?.msgId,data.common?.messageId,data.msgId);
+   if(senderId!==row.resetSenderId||!messageId)return;
+   registerRoom(data);
+   const item={action:'resetCommand',text:'!reset',senderId,messageId};
+   if(room)queue.push({room,...item});else early.push(item);
    void flush();
   });
   const roomEvidence=data=>{
@@ -149,7 +162,7 @@ function listen(row){
   conn.on(WebcastEvent.CONTROL_MESSAGE,roomEvidence);
   conn.on(ControlEvent.ERROR,()=>{});
   conn.on(ControlEvent.DISCONNECTED,()=>retryOn('Disconnected · retrying'));
-  conn.on(WebcastEvent.STREAM_END,data=>{if(!stopped&&!closed){closed=true;finishRoom(data);close();status='Stream ended'}});
+  conn.on(WebcastEvent.STREAM_END,data=>{if(!stopped&&!closed){registerRoom(data);retryOn('Waiting for next LIVE')}});
   conn.connect().then(state=>{
    if(stopped||closed)return close();
    registerRoom(state);
