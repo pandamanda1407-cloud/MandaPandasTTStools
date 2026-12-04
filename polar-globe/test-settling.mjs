@@ -6,10 +6,12 @@ import {mountGlobe} from './snow.js';
 let nextFrame, draws = 0, peakDraws = 0;
 let sampleDescent = false;
 const beforeTurn = [], afterTurn = [];
-let trackX;
+const lateDrift = [], minuteDrift = [];
+let trackX, midGlobe = 0;
 const lingering = [0, 0, 0, 0, 0, 0];
 function drawCrystal(_sprite, x, y, size) {
   draws++;
+  if (y < 255) midGlobe++;
   if (trackX) trackX.push(x);
   if (sampleDescent && y < 255) lingering[size]++;
 }
@@ -30,15 +32,21 @@ assert.equal(nextFrame, undefined);
 galaxy();
 let wasHeld = false, pickups = 0, lastSnow = -Infinity, gapGiftSent = false;
 const firstStroke = new Map();
-for (let ms = 0; ms <= 125000; ms += ms < 3000 ? 20 : 50) {
+for (let ms = 0; ms <= 360000; ms += ms < 3000 ? 20 : ms < 4000 ? 50 : 200) {
   if (ms === 300 || ms === 3200) galaxy();
   if (!nextFrame) break;
   const run = nextFrame;
   nextFrame = undefined;
   draws = 0;
+  midGlobe = 0;
   sampleDescent = ms === 13000;
   trackX = ms === 2200 ? beforeTurn : ms === 3600 ? afterTurn : null;
+  if (ms === 61600) trackX = lateDrift;
+  if (ms === 62600) trackX = minuteDrift;
   run(ms);
+  if (ms >= 4000 && ms <= 62600 && ms % 1000 === 0) {
+    assert(midGlobe > 250, 'Snow should remain visible throughout the minute after set-down');
+  }
   peakDraws = Math.max(peakDraws, draws);
   const held = Boolean(root.style.transform);
   if (held) {
@@ -56,12 +64,16 @@ for (let ms = 0; ms <= 125000; ms += ms < 3000 ? 20 : 50) {
   if (draws) lastSnow = ms;
   if (ms === 3200) assert(!held && draws > 0, 'Snow should fall after set-down');
   if (!gapGiftSent && pickups === 1 && !held && !draws && lastSnow > 0) {
+    assert(ms > 62800 && ms < 90000, 'The first snowfall must settle naturally after the full minute');
     galaxy();
     gapGiftSent = true;
   }
   wasHeld = held;
 }
 assert(gapGiftSent);
+assert(minuteDrift.length > 650 && minuteDrift.length === lateDrift.length);
+assert(minuteDrift.filter((x, i) => Math.abs(x - lateDrift[i]) > 4).length > 350,
+  'Crystals should still be visibly circulating a minute after set-down');
 assert(firstStroke.get(680) < -15, 'Lift before the wrist movement');
 assert(firstStroke.get(940) - firstStroke.get(1220) > 18, 'A visible upward stroke');
 assert(firstStroke.get(1520) - firstStroke.get(1220) > 18, 'A visible downward stroke');

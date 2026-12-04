@@ -1,6 +1,8 @@
 const pickup = .68;
 const wrist = 1.32;
 const setDown = .78;
+const snowfallSeconds = 60;
+const shakeDuration = pickup + wrist + setDown;
 const quietAfterLanding = .90;
 // The base stays above its resting position throughout both wrist strokes.
 // Heights are measured in pixels in the original 512-pixel artwork.
@@ -100,10 +102,13 @@ export function mountGlobe(root) {
       // landing time, so each crystal stops exactly on its patch of snow.
       const crossing = (floor - top) / sinkSpeed;
       const fall = (crossing + Math.sqrt(crossing * crossing + 4 * drag * crossing)) / 2;
-      const landed = start + rise + fall;
+      // Smaller crystals stay in slow eddies after the heavy flakes fall.
+      const carried = Math.random() < [0.78, 0.48, 0.12, 0][size - 2];
+      const driftDuration = carried ? liftedAt + shakeDuration + snowfallSeconds - (start + rise) : 0;
+      const landed = start + rise + driftDuration + fall;
       particles.push({
         y, size, top, floor, start, rise, fall, landed, end: landed + .40,
-        sinkSpeed, drag, center, radius, heading, depth,
+        sinkSpeed, drag, driftDuration, center, radius, heading, depth,
         turnRate: direction * range(.79, 1.25), decay: range(6.4, 9),
         rollHeight: radius * range(.32, .68), lean: range(-.7, .7),
         flutter: range(2, 5) * (5 / size), flutterRate: range(.45, .92),
@@ -115,7 +120,7 @@ export function mountGlobe(root) {
 
   function moveGlobe(now) {
     const elapsed = now - liftedAt;
-    if (elapsed >= pickup + wrist + setDown) {
+    if (elapsed >= shakeDuration) {
       root.style.transform = '';
       return false;
     }
@@ -153,7 +158,7 @@ export function mountGlobe(root) {
       if (age < 0) continue;
       // Once a flake touches the bank, its position and spin stay fixed
       // while it blends into the snow already on the ground.
-      const flight = Math.min(age, p.rise + p.fall);
+      const flight = Math.min(age, p.rise + p.driftDuration + p.fall);
       const sinking = Math.max(0, flight - p.rise);
       let y;
       if (flight < p.rise) {
@@ -162,15 +167,22 @@ export function mountGlobe(root) {
         y = p.y + (p.top - p.y) * lift;
       } else {
         const distance = p.floor - p.top;
-        const fraction = Math.min(1, p.sinkSpeed * sinking * sinking / ((sinking + p.drag) * distance));
-        y = p.top + distance * fraction;
+        const driftAge = Math.min(sinking, p.driftDuration);
+        const fallAge = sinking - driftAge;
+        const fraction = Math.min(1, p.sinkSpeed * fallAge * fallAge / ((fallAge + p.drag) * distance));
+        // Sample the same eddy position at the handoff so a settling flake
+        // continues from wherever it was when the minute ended.
+        const drift = Math.min(78, distance * .44) * smooth(Math.min(1, driftAge / 4))
+          * (.5 + .5 * Math.sin(p.phase + .48 * p.flutterRate * driftAge));
+        y = p.top + drift + (distance - drift) * fraction;
       }
       const carry = flight / (flight + 1.25);
       // Integrate a fading angular velocity. Snow continues around the roll
       // and lands where the current carried it, without retracing its ascent.
       const flowTime = -p.decay * Math.expm1(-flight / p.decay)
         + .60 * Math.expm1(-flight / .60);
-      const bearing = p.heading + p.turnRate * flowTime;
+      const slowCurrent = p.driftDuration ? .32 * (sinking + 3 * Math.expm1(-sinking / 3)) : 0;
+      const bearing = p.heading + p.turnRate * (flowTime + slowCurrent);
       const clearance = Math.max(0, p.floor - y);
       const freeWater = smooth(Math.min(1, clearance / 55));
       const flutter = p.flutter * Math.sin(p.phase + p.flutterRate * flight);
