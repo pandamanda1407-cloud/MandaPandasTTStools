@@ -12,4 +12,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: node phoenix-perch/team-level-smoke.mjs
+      - run: npm install --no-save --prefix phoenix-perch @napi-rs/canvas@0.1.80
+      - run: node phoenix-perch/team-level-onstream.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: team-level-contact
+          path: team-level-contact.webp
+          retention-days: 1
+          compression-level: 0
