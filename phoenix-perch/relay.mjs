@@ -19,7 +19,7 @@ const clipPath = /^\/clips\/[a-zA-Z0-9_-]+\.(?:webp|png|json|webm|bin)$/;
 const frameTypes = new Set(['image/webp', 'image/png']);
 const maxFrameBytes = 196608;
 const maxBatchBytes = 54 * 1024;
-const eventTypes = new Set(['gift', 'badge', 'upgrade', 'catalog']);
+const eventTypes = new Set(['gift', 'badge', 'upgrade', 'catalog', 'command']);
 const delay = (attempt, floor = 2500) => Math.min(60000, floor * 2 ** Math.min(attempt, 5));
 
 // A commit at the Site followed by a lost response must retransmit the same

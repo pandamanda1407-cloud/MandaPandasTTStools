@@ -35,7 +35,13 @@ client.on('gift',e=>{
     diamonds:e.gift?.diamondCount??details.diamondCount??extra?.diamond_count??extra?.diamondCount,
     count:Number.isSafeInteger(quantity)&&quantity>0?quantity:1,transaction,...who});
 });
-for(const type of ['chat','member','like','social'])client.on(type,e=>badge(e.user));
+client.on('chat',e=>{
+  badge(e.user);
+  if(typeof e.comment!=='string'||e.comment.trim().toLowerCase()!=='!tomato')return;
+  emit({type:'command',command:'!tomato',room:room()||id(e.common?.roomId),
+    messageId:id(e.common?.msgId)||id(e.event?.msgId)||id(e.msgId),...identity(e.user)});
+});
+for(const type of ['member','like','social'])client.on(type,e=>badge(e.user));
 client.on('barrage',e=>{
   if(Number(e.msgType)!==10&&e.scene!=='fans_upgrade')return;
   const user=e.fansLevelParam?.user||e.user||e.content?.pieces?.find(p=>p.userValue?.user)?.userValue?.user;
