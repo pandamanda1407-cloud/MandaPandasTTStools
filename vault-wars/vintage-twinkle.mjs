@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {readTreeReset} from './twinkle-reset-command.mjs';
 import {randomUUID} from 'node:crypto';
 import {TikTokLiveConnection,WebcastEvent,ControlEvent} from 'tiktok-live-connector';
 const site=new URL(process.env.TREE_SITE).origin,secret=process.env.TREE_RELAY_SECRET;
@@ -82,7 +83,8 @@ function listen(row){
    while(queue.length&&!stopped){
     const head=queue[0];
     if(head.action){
-     await call({...head,session:row.session});
+     const result=await call({...head,session:row.session});
+     if(head.action==='resetCommand')console.info('Tree chat reset',result.reset?'applied':'skipped');
      queue.shift();continue;
     }
     const batch=[];
@@ -142,15 +144,10 @@ function listen(row){
    void flush();
   });
   conn.on(WebcastEvent.CHAT,data=>{
-   if(stopped||closed||!row.resetSenderId||typeof data.comment!=='string'||data.comment.trim()!=='!reset')return;
-   // TikTok IDs exceed JavaScript's safe integer range. Ignore imprecise numbers.
-   const numericId=(...parts)=>parts.filter(v=>typeof v!=='number'||Number.isSafeInteger(v))
-    .map(v=>String(v??'')).find(v=>/^[1-9]\d{0,31}$/.test(v));
-   const senderId=numericId(data.user?.userId,data.user?.idStr,data.user?.id,data.userId);
-   const messageId=numericId(data.common?.msgId,data.event?.msgId,data.common?.messageId,data.msgId);
-   if(senderId!==row.resetSenderId||!messageId)return;
+   if(stopped||closed)return;
+   const item=readTreeReset(data,row.resetSenderId);
+   if(!item)return;
    registerRoom(data);
-   const item={action:'resetCommand',text:'!reset',senderId,messageId};
    if(room)queue.push({room,...item});else early.push(item);
    void flush();
   });
