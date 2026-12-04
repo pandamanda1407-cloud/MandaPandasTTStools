@@ -25,3 +25,12 @@ test('older comment-format packets still work and imprecise IDs are ignored',()=
   assert.deepEqual(readTreeReset(chat,sender),expected);
   assert.equal(readTreeReset({...chat,user:{userId:Number(sender)}},sender),null);
 });
+
+test('either listed account can reset, but a matching display name alone grants no access',()=>{
+  const second='7000000000000000002', allowed=[sender,second];
+  for(const id of allowed)assert.equal(readTreeReset(fromWire('!reset',id),allowed)?.senderId,id);
+  const outsider=fromWire('!reset','7000000000000000003');
+  outsider.user.nickname='Caitlin';
+  assert.equal(readTreeReset(outsider,allowed),null);
+  assert.equal(readTreeReset(fromWire('!reset'),[]),null);
+});
