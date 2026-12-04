@@ -14,7 +14,7 @@ export function withTeamLevelDance(source) {
   }
   const draw = foreground => 'drawPhoenixTeamPaper(this.ctx,this.choreography,left+stepX,top+stepY,scale,' + foreground + ');';
   return source
-    .replace(start, match => match + "if(name==='levelUp')this.choreography=phoenixTeamLevelDance();")
+    .replace(start, match => match + "if(name==='levelUp')this.choreography=phoenixTeamLevelDance(this.key);")
     .replace(behind, match => draw(false) + match)
     .replace(front, match => draw(true) + match) + '\n' + effect;
 }

@@ -1,5 +1,5 @@
 // Team level-ups keep the original wing dance and add three increasingly high hops.
-function phoenixTeamLevelDance() {
+function phoenixTeamLevelDance(clipKey) {
   const beats = [
     {time: 0.24, length: 0.64, height: 12, count: 72},
     {time: 1.57, length: 0.74, height: 19, count: 96},
@@ -27,7 +27,7 @@ function phoenixTeamLevelDance() {
     }
   }
   return {
-    key: 'team-level-confetti', duration: 5.5, paper, elapsed: 0,
+    key: clipKey, teamLevel: true, duration: 5.5, paper, elapsed: 0,
     sample(t, clip) {
       this.elapsed = t;
       let y = 0, x = 0, angle = 0;
@@ -42,13 +42,13 @@ function phoenixTeamLevelDance() {
         break;
       }
       return {i: Math.min(clip.n - 1, Math.max(0, Math.floor(t * clip.fps))),
-        x, y, angle, side: 1, lift: -y};
+        x, y, angle, side: x, lift: -y};
     }
   };
 }
 
 function drawPhoenixTeamPaper(ctx, choreography, originX, originY, scale, front) {
-  if (choreography?.key !== 'team-level-confetti') return;
+  if (!choreography?.teamLevel) return;
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, originX, originY);
   for (const p of choreography.paper) {
