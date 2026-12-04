@@ -24,7 +24,7 @@ for(const age of [0,1]){
  const bird=Object.create(Type.prototype),canvas=createCanvas(160,160);
  canvas.style={visibility:'visible'};
  const pose=createCanvas(160,160);
- Object.assign(bird,{canvas,pose,ctx:pose.getContext('2d'),screen:canvas.getContext('2d'),age,hatchAge:0,restPosition:0,images:new Map(),queue:[],fx:[],clock:0,nextPractice:999,nextWave:999,nextToddlerMove:999});
+ Object.assign(bird,{canvas,entry:createCanvas(160,160),pose,ctx:pose.getContext('2d'),screen:canvas.getContext('2d'),age,hatchAge:0,restPosition:0,images:new Map(),queue:[],fx:[],clock:0,nextPractice:999,nextWave:999,nextToddlerMove:999});
  const key=age?'toddlerLevelUp':'levelUp',clip=c.clips[key];
  const atlas=await loadImage(await asset('/clips/'+key+'.webp',true));
  Object.defineProperty(atlas,'complete',{value:true});Object.defineProperty(atlas,'naturalWidth',{value:atlas.width});
@@ -48,4 +48,6 @@ for(const age of [0,1]){
  console.log(key,'real art:',clip.n,'frames at',clip.fps,'fps. Opaque pixel counts at four beats:',seen.join(', '));
 }
 writeFileSync('team-level-contact.webp',sheet.toBuffer('image/webp',75));
+const thumb=createCanvas(240,120),tc=thumb.getContext('2d');tc.drawImage(sheet,0,0,160,160,0,0,120,120);tc.drawImage(sheet,480,0,160,160,120,0,120,120);
+console.log('PERCH_QA_THUMB '+thumb.toBuffer('image/webp',65).toString('base64'));
 console.log('PASS: both Phoenix ages rendered the live team dance at 160px.');
