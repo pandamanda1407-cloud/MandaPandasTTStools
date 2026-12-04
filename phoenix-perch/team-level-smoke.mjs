@@ -10,6 +10,9 @@ for (const line of source.split('\n').filter(line => /choreography|class Firebir
   // Motion is a public static asset. These lines describe the renderer interface.
   console.log(line.trim().slice(0,1000));
 }
+const lines=source.split('\n');
+const start=lines.findIndex(l=>l.includes('class Firebird'));
+console.log(lines.slice(start,start+235).join('\n'));
 const motion=withTeamLevelDance(source);
 new Script(motion);
 const scope={};
