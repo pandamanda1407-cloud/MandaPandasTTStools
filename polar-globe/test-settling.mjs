@@ -5,9 +5,12 @@ import {mountGlobe} from './snow.js';
 // each frame. Include gifts during the lift, the snowfall and the quiet pause.
 let nextFrame, draws = 0, peakDraws = 0;
 let sampleDescent = false;
+const beforeTurn = [], afterTurn = [];
+let trackX;
 const lingering = [0, 0, 0, 0, 0, 0];
-function drawCrystal(_sprite, _x, y, size) {
+function drawCrystal(_sprite, x, y, size) {
   draws++;
+  if (trackX) trackX.push(x);
   if (sampleDescent && y < 255) lingering[size]++;
 }
 const pen = new Proxy({}, {
@@ -34,6 +37,7 @@ for (let ms = 0; ms <= 125000; ms += ms < 3000 ? 20 : 50) {
   nextFrame = undefined;
   draws = 0;
   sampleDescent = ms === 13000;
+  trackX = ms === 2200 ? beforeTurn : ms === 3600 ? afterTurn : null;
   run(ms);
   peakDraws = Math.max(peakDraws, draws);
   const held = Boolean(root.style.transform);
@@ -62,6 +66,12 @@ assert(firstStroke.get(680) < -15, 'Lift before the wrist movement');
 assert(firstStroke.get(940) - firstStroke.get(1220) > 18, 'A visible upward stroke');
 assert(firstStroke.get(1520) - firstStroke.get(1220) > 18, 'A visible downward stroke');
 assert.equal(peakDraws, 3264, 'The three snow releases should be visible together at peak density');
+// All three pulses are airborne for both snapshots, in the same draw order.
+assert.equal(beforeTurn.length, peakDraws);
+assert.equal(afterTurn.length, peakDraws);
+const sideways = afterTurn.map((x, i) => x - beforeTurn[i]);
+assert(sideways.filter(dx => dx < -30).length > 400, 'A visible current should carry flakes to the left');
+assert(sideways.filter(dx => dx > 30).length > 400, 'A visible return current should carry flakes to the right');
 assert(lingering.reduce((total, count) => total + count, 0) > 250, 'Snow should still be drifting through mid-globe thirteen seconds after the gift');
 assert(lingering[2] > 20 && lingering[2] > 4 * lingering[5], 'Fine crystals should still be aloft after larger flakes have mostly landed');
 assert.equal(pickups, 4, 'Every queued Galaxy gets one complete pickup');

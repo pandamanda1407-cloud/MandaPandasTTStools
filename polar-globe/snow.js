@@ -18,8 +18,9 @@ function smooth(u) {
   return u * u * (3 - 2 * u);
 }
 
-function snowbankHeight(x) {
-  return 363 - 34 * ((x - 255) / 145) ** 2;
+function snowbankHeight(column) {
+  const foot = 148 * Math.tanh((column - 255) / 145);
+  return 363 - 34 * (foot / 145) ** 2;
 }
 
 function offsetAt(points, seconds) {
@@ -73,22 +74,26 @@ export function mountGlobe(root) {
   let active = false;
   let animationFrame = 0;
 
-  function release(at, count, lift) {
+  function release(at, count, lift, clockwiseShare) {
     for (let i = 0; i < count; i++) {
-      const x = range(100, 410);
-      const y = snowbankHeight(x) - range(0, 15);
+      // Each pulse feeds two overlapping rolls. The angle describes motion
+      // around the liquid in depth, projected as a wide, tilted oval.
+      const direction = Math.random() < clockwiseShare ? 1 : -1;
+      const center = 255 + direction * range(10, 67) + range(-18, 18);
+      const radius = range(65, 155);
+      const heading = range(-.25, Math.PI + .25);
+      const depth = range(0, 13);
+      const floor = snowbankHeight(center + radius * Math.cos(heading)) - depth;
+      const y = floor - range(0, 8);
       const start = at + range(0, .28);
       const roll = Math.random();
       const size = roll < .24 ? 2 : roll < .68 ? 3 : roll < .93 ? 4 : 5;
-      const spread = range(-1, 1);
       // Lift some snow close to the rim while the rest fills the space
       // around the bear and above the snowbank.
       const liftFraction = i % 3 === 0 ? range(.76, 1) : range(.18, 1);
       const top = y - Math.min(lift, y - range(41, 66)) * liftFraction;
       // A current needs longer to carry a crystal all the way up to the rim.
       const rise = range(.68, 1.05) + (y - top) / range(90, 145);
-      const travel = spread * range(12, 42);
-      const floor = snowbankHeight(x + travel) - range(0, 13);
       const sinkSpeed = (19 + 4.1 * (size - 2)) * range(.88, 1.23);
       const drag = range(.95, 1.65);
       // Distance below the crest is v*t*t/(t+drag). Solve once for the
@@ -97,9 +102,10 @@ export function mountGlobe(root) {
       const fall = (crossing + Math.sqrt(crossing * crossing + 4 * drag * crossing)) / 2;
       const landed = start + rise + fall;
       particles.push({
-        x, y, size, top, floor, start, rise, fall, landed, end: landed + .40,
-        sinkSpeed, drag, travel, swirl: range(20, 36), verticalDrift: range(2, 6),
-        flowPhase: (x - 255) / 76 + range(-.28, .28),
+        y, size, top, floor, start, rise, fall, landed, end: landed + .40,
+        sinkSpeed, drag, center, radius, heading, depth,
+        turnRate: direction * range(.79, 1.25), decay: range(6.4, 9),
+        rollHeight: radius * range(.32, .68), lean: range(-.7, .7),
         flutter: range(2, 5) * (5 / size), flutterRate: range(.45, .92),
         phase: range(0, tau), spin: range(-1.45, 1.45), alpha: range(.82, 1),
         turns: sprites[i % sprites.length]
@@ -125,9 +131,9 @@ export function mountGlobe(root) {
       active = true;
       liftedAt = now;
       const start = now + pickup;
-      release(start + .07, 1104, 290);
-      release(start + .51, 1344, 330);
-      release(start + .86, 816, 275);
+      release(start + .07, 1104, 290, .73);
+      release(start + .51, 1344, 330, .32);
+      release(start + .86, 816, 275, .59);
     }
     const moving = active && moveGlobe(now);
     const dim = Math.round(Math.max(512, Math.min(1536, root.clientWidth * devicePixelRatio)));
@@ -157,22 +163,25 @@ export function mountGlobe(root) {
       } else {
         const distance = p.floor - p.top;
         const fraction = Math.min(1, p.sinkSpeed * sinking * sinking / ((sinking + p.drag) * distance));
-        // A gentle vertical current varies the descent only in mid-water.
-        const drift = p.verticalDrift * 4 * fraction * (1 - fraction)
-          * Math.sin(p.flowPhase + sinking * p.flutterRate);
-        y = p.top + distance * fraction + drift;
+        y = p.top + distance * fraction;
       }
-      // Nearby crystals share the initial current. As it dies away, each
-      // flake retains a small individual flutter until it reaches the bank.
       const carry = flight / (flight + 1.25);
-      const current = p.swirl * (Math.sin(p.flowPhase + .52 * flight) - Math.sin(p.flowPhase))
-        / (1 + .032 * flight * flight);
-      const flutter = p.flutter * (Math.sin(p.phase + p.flutterRate * flight) - Math.sin(p.phase));
-      const clearance = Math.max(0, 1 - sinking / p.fall);
-      const x = p.x + p.travel * smooth(Math.min(1, flight / (p.rise + p.fall)))
-        + carry * (current + flutter) * smooth(Math.min(1, 4 * clearance));
+      // Integrate a fading angular velocity. Snow continues around the roll
+      // and lands where the current carried it, without retracing its ascent.
+      const flowTime = -p.decay * Math.expm1(-flight / p.decay)
+        + .60 * Math.expm1(-flight / .60);
+      const bearing = p.heading + p.turnRate * flowTime;
+      const clearance = Math.max(0, p.floor - y);
+      const freeWater = smooth(Math.min(1, clearance / 55));
+      const flutter = p.flutter * Math.sin(p.phase + p.flutterRate * flight);
+      const column = p.center + p.radius * Math.cos(bearing) + carry * freeWater * flutter;
+      const bank = snowbankHeight(column) - p.depth;
+      y += (bank - p.floor) * (1 - freeWater);
+      const headroom = Math.max(0, Math.min(y - 37, bank - y));
+      const rollHeight = Math.min(p.rollHeight, .82 * headroom);
+      y += rollHeight * Math.sin(bearing + p.lean) * carry * freeWater;
       const wall = 189 * Math.sqrt(Math.max(0, 1 - ((y - 224) / 193) ** 2));
-      const insideX = 255 + wall * Math.tanh(1.22 * (x - 255) / Math.max(1, wall));
+      const insideX = 255 + wall * Math.tanh(1.22 * (column - 255) / Math.max(1, wall));
       const angle = p.phase + p.spin * (1.5 * carry + .13 * flight)
         + .30 * Math.sin(p.phase + p.flutterRate * flight);
       const turn = Math.floor(angle * 6 * crystalAngles / tau);
