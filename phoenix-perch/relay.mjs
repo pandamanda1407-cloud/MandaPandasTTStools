@@ -1,4 +1,5 @@
 import {fork} from 'node:child_process';
+import {withTeamLevelDance} from './team-level-renderer.mjs';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -194,7 +195,7 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
   if (isLive || isFrame) for (const name of ['x-perch-reporter','x-perch-source']) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
-  if (isRead && !isLive) for (const name of ['range','if-none-match','if-modified-since']) {
+  if (isRead && !isLive && url.pathname !== '/motion.js') for (const name of ['range','if-none-match','if-modified-since']) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
   let body;
@@ -229,6 +230,21 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
     }
     if (!result.headers.has('content-encoding') && result.headers.has('content-length')) {
       pass['content-length'] = result.headers.get('content-length');
+    }
+    if (url.pathname === '/motion.js' && result.status === 200) {
+      // Upstream validators and byte ranges describe the original script.
+      const motionHeaders = {'Content-Type':'text/javascript; charset=utf-8',
+        'Cache-Control':'no-cache', 'X-Content-Type-Options':'nosniff'};
+      if (req.method === 'HEAD') {
+        res.writeHead(200, motionHeaders);
+        return res.end();
+      }
+      const original = await result.text();
+      let script = original;
+      try { script = withTeamLevelDance(original); }
+      catch (error) { console.warn('Phoenix team dance:', error.message); }
+      res.writeHead(200, motionHeaders);
+      return res.end(script);
     }
     res.writeHead(result.status, pass);
     if (!result.body || req.method === 'HEAD') return res.end();

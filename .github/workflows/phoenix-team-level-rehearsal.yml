@@ -1,0 +1,15 @@
+name: Phoenix team level-up rehearsal
+on:
+  push:
+    branches: [phoenix-team-level-rehearsal]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node phoenix-perch/team-level-smoke.mjs
