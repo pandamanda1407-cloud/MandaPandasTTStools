@@ -145,7 +145,7 @@ function listen(row){
   });
   conn.on(WebcastEvent.CHAT,data=>{
    if(stopped||closed)return;
-   const item=readTreeReset(data,row.resetSenderId);
+   const item=readTreeReset(data,row.resetSenderIds??row.resetSenderId);
    if(!item)return;
    registerRoom(data);
    if(room)queue.push({room,...item});else early.push(item);
