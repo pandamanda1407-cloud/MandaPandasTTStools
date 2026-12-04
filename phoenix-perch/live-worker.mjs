@@ -1,5 +1,6 @@
 // The connector runs in its own process so switching channels also cancels an in-flight connection.
 import { TikTokLiveConnection } from 'tiktok-live-connector';
+import { isTomatoCommand } from './chat-command.mjs';
 
 const channel=process.argv[2];
 const client=new TikTokLiveConnection(channel,{processInitialData:false,enableExtendedGiftInfo:false});
@@ -37,7 +38,7 @@ client.on('gift',e=>{
 });
 client.on('chat',e=>{
   badge(e.user);
-  if(typeof e.comment!=='string'||e.comment.trim().toLowerCase()!=='!tomato')return;
+  if(!isTomatoCommand(e))return;
   emit({type:'command',command:'!tomato',room:room()||id(e.common?.roomId),
     messageId:id(e.common?.msgId)||id(e.event?.msgId)||id(e.msgId),...identity(e.user)});
 });
