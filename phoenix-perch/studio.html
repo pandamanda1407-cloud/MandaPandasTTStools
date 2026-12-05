@@ -24,7 +24,7 @@
 <section class="stage-card" aria-label="Phoenix rehearsal">
 <div class="stage"><iframe id="bird" title="Phoenix rehearsal" allow="autoplay"></iframe><small id="state" role="status">Loading your phoenix.</small></div>
 <div class="rehearse"><fieldset id="reactions" disabled><legend>Try a reaction</legend>
-<div class="line"><button data-action="treat">Fruit Friends</button><button data-action="candyCane">Eat a candy cane</button><button data-action="bubbleGum">Blow a gum bubble</button><button data-action="snowballs">Throw snowballs</button><button data-action="moneyGun">Use the Money Gun</button><button data-action="starFall">Star Fall</button><button data-action="presentSurprise">Open Present Surprise</button><button data-action="sourBuddy">Drink Sour Buddy</button><button data-action="dance">Little dance</button><button data-action="levelUp">Viewer team level-up</button><button data-action="treeLights">Hang Christmas lights</button><button data-action="firstFlight">Try to fly</button><button data-action="smoke">Try to blow fire</button><button data-action="kisses">Blow kisses</button><button data-action="celebrate">Celebrate</button><button data-action="wave">Little wave</button></div>
+<div class="line"><button data-action="treat">Fruit Friends</button><button data-action="candyCane">Eat a candy cane</button><button data-action="bubbleGum">Blow a gum bubble</button><button data-action="snowballs">Throw snowballs</button><button data-action="moneyGun">Use the Money Gun</button><button data-action="starFall">Star Fall</button><button data-action="presentSurprise">Open Present Surprise</button><button data-action="sourBuddy">Drink Sour Buddy</button><button data-action="dance">Little dance</button><button data-action="levelUp">Viewer team level-up</button><button data-action="treeLights">Hang Christmas lights</button><button data-action="firstFlight">Try to fly</button><button data-action="smoke">Try to blow fire</button><button data-action="kisses">Blow kisses</button><button data-action="celebrate">Celebrate</button><button data-action="wave">Little wave</button><button data-action="grow">Age up</button></div>
 <details class="more-reactions"><summary>More gift reactions</summary><div class="line"><button data-action="corn">Corn on the cob</button><button data-action="iceCream">Ice Cream Cone</button><button data-action="cakeSlice">Cake Slice</button><button data-action="sourLemon">Huh?</button><button data-action="controller">Game Controller</button><button data-action="doughnut">Doughnut</button><button data-action="taco">Laughing Taco</button><button data-action="latte">Smile Latte</button><button data-action="tomatoThrow">Throw a tomato</button></div></details>
 <label class="outfit"><input id="hat" type="checkbox" checked> Red hat &amp; scarf</label>
 </fieldset><a id="retry" class="retry" href="/" hidden>Reload preview</a></div></section>
@@ -36,17 +36,22 @@ const frame=document.getElementById('bird');
 const hat=document.getElementById('hat');
 const controls=document.getElementById('reactions');
 const state=document.getElementById('state');
+let previewAge=0;
 const send=message=>frame.contentWindow.postMessage(message,location.origin);
 const wait=setTimeout(()=>{if(controls.disabled){state.textContent='Phoenix is taking longer to load.';document.getElementById('retry').hidden=false}},25000);
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='ready')return;
+  if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+  if(event.data?.type!=='ready')return;
+  previewAge=0;
   clearTimeout(wait);
   send({type:'privateInit',age:0,nestAge:0,egg:false,hatchAt:0,christmasHat:hat.checked,tune:{intensity:1,duration:1,rest:1}});
   controls.disabled=false;state.textContent='Rehearsal';document.getElementById('retry').hidden=true;
 });
 controls.addEventListener('click',event=>{
   const action=event.target.closest('button[data-action]')?.dataset.action;
-  if(action)send({type:'try',action,age:0,nestAge:0});
+  if(!action)return;
+  send({type:'try',action,age:previewAge,nestAge:0});
+  if(action==='grow')previewAge++;
 });
 hat.addEventListener('change',()=>send({type:'appearance',christmasHat:hat.checked}));
 frame.src='/preview';
