@@ -20,6 +20,8 @@ jobs:
     name: Windows native app startup
     runs-on: windows-latest
     timeout-minutes: 25
+    permissions:
+      contents: write
     defaults:
       run:
         shell: pwsh
@@ -68,13 +70,119 @@ jobs:
             writeKey = 'twinkle-windows-smoke-only-not-a-production-key'
           } | ConvertTo-Json | Set-Content -LiteralPath private/runtime-config.json -Encoding utf8
 
-      - name: Build the actual Windows application directory
-        run: npm run package:dir
+      - name: Build the generic Windows ZIP and application directory
+        run: npm exec -- electron-builder --win zip --x64 --publish never
 
       - name: Launch and verify the native Windows app
         env:
           TWINKLE_SMOKE_TEST: '1'
         run: ./scripts/windows-smoke.ps1
+
+      - name: Validate and publish the generic Windows download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          $repo = 'pandamanda1407-cloud/MandaPandasTTStools'
+          $tag = 'creator-studio-download-v1'
+          $assetName = 'Twinkle-Creator-Studio-1.0.0-win-x64.zip'
+          $zipPath = Join-Path $PWD "dist/$assetName"
+          $manifestPath = Join-Path $PWD 'dist/Twinkle-Creator-Studio-1.0.0-win-x64.manifest.json'
+          if ($env:RELEASE_COMMIT -notmatch '^[0-9a-f]{40}$') {
+            throw 'The release must target the exact pushed commit.'
+          }
+          if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
+            throw 'The expected generic Windows ZIP was not built.'
+          }
+
+          # Inspect the ZIP itself, not only the unpacked smoke-test directory.
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $configEntries = @($archive.Entries | Where-Object {
+              $_.FullName.Replace('\', '/') -eq 'resources/runtime-config.json'
+            })
+            if ($configEntries.Count -ne 1) {
+              throw 'The ZIP must contain exactly one runtime configuration at the expected path.'
+            }
+            $reader = [System.IO.StreamReader]::new($configEntries[0].Open())
+            try {
+              $config = $reader.ReadToEnd() | ConvertFrom-Json
+            } finally {
+              $reader.Dispose()
+            }
+            $configKeys = @($config.PSObject.Properties.Name | Sort-Object)
+            if (($configKeys -join ',') -ne 'baseUrl,writeKey' -or
+                $config.baseUrl -cne 'https://example.com' -or
+                $config.writeKey -cne 'twinkle-windows-smoke-only-not-a-production-key') {
+              throw 'Publication refused: the ZIP does not contain only the exact fake capture configuration.'
+            }
+            foreach ($requiredEntry in @('Twinkle Creator Studio.exe', 'resources/app.asar')) {
+              if (@($archive.Entries | Where-Object {
+                $_.FullName.Replace('\', '/') -eq $requiredEntry
+              }).Count -ne 1) {
+                throw "The ZIP is missing a required application entry: $requiredEntry"
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          [ordered]@{
+            schemaVersion = 1
+            package = 'twinkle-creator-studio'
+            version = '1.0.0'
+            commit = $env:RELEASE_COMMIT
+            asset = $assetName
+            sha256 = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            bytes = (Get-Item -LiteralPath $zipPath).Length
+            configuration = 'placeholder-only'
+          } | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+          # Never replace an existing release or move a tag to another commit.
+          $existingReleaseIds = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | select(.tag_name == "creator-studio-download-v1") | .id'
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Could not verify that the download release is absent.'
+          }
+          if ($existingReleaseIds) {
+            throw 'The download release already exists. Publication stopped without overwriting any assets.'
+          }
+          $refJson = gh api "repos/$repo/git/matching-refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Could not verify the download tag.'
+          }
+          $existingRefs = @(($refJson -join "`n") | ConvertFrom-Json)
+          $matchingRefs = @($existingRefs | Where-Object { $_.ref -ceq "refs/tags/$tag" })
+          if ($matchingRefs.Count -gt 0) {
+            if ($matchingRefs.Count -ne 1 -or
+                $matchingRefs[0].object.type -cne 'commit' -or
+                $matchingRefs[0].object.sha -cne $env:RELEASE_COMMIT) {
+              throw 'The download tag already points to an unexpected object or commit. Publication stopped.'
+            }
+          } else {
+            # Atomic ref creation also refuses a conflicting tag created after the check.
+            $null = gh api --method POST "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$env:RELEASE_COMMIT"
+            if ($LASTEXITCODE -ne 0) {
+              throw 'Could not create the download tag at the exact pushed commit.'
+            }
+          }
+
+          $notesPath = Join-Path $env:RUNNER_TEMP 'twinkle-creator-download-release-notes.md'
+          @'
+          This generic Windows 64-bit ZIP is used by the private creator download, which applies the creator's configured capture settings.
+
+          The public bundle contains only placeholder capture settings for https://example.com. It contains no production capture key. Extract the ZIP before running the application.
+
+          The accompanying manifest records the exact source commit, ZIP size, and SHA-256 checksum. This package passed the native Windows startup and renderer checks before publication.
+          '@ | Set-Content -LiteralPath $notesPath -Encoding utf8
+          gh release create $tag $zipPath $manifestPath --repo $repo --target $env:RELEASE_COMMIT --verify-tag --latest=false --title 'Twinkle Creator Studio download bundle' --notes-file $notesPath
+          if ($LASTEXITCODE -ne 0) {
+            throw 'The generic download release could not be published.'
+          }
+          $downloadUrl = "https://github.com/$repo/releases/download/$tag/$assetName"
+          Write-Output "GENERIC_WINDOWS_DOWNLOAD_PUBLISHED: $downloadUrl"
+          "Generic ZIP: $downloadUrl" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 
       - name: Report verified native startup
         run: |
@@ -83,7 +191,7 @@ jobs:
 
           The packaged Windows executable opened a responsive native window. Its actual Electron renderer loaded the gift-goal controls, tree artwork, and canvas. Both loopback servers, the overlay page/state, image bytes, light mapping, and graceful application shutdown passed.
 
-          This build used an explicit fake capture key and an isolated local profile. It did not connect to a real TikTok LIVE or the hosted capture service. No application package or private configuration was uploaded as a workflow artifact.
+          This build used an explicit fake capture key and an isolated local profile. It did not connect to a real TikTok LIVE or the hosted capture service. Only the generic ZIP and its checksum/source manifest were published to the download release; the ZIP's exact placeholder configuration was checked before publication. No production capture key or private creator configuration was uploaded.
           '@ | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 
       - name: Remove fake private build configuration

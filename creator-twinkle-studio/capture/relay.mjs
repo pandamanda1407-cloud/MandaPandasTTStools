@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createDownloadHandler } from './downloads.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILES = new Map([
@@ -85,9 +86,10 @@ async function bodyJson(req) {
   catch { throw Object.assign(new Error(), { status: 400 }); }
 }
 
-export async function createCaptureRelay({ writeKey, publicDir = path.resolve(HERE, '../public'), port = 0, host = '127.0.0.1' } = {}) {
+export async function createCaptureRelay({ writeKey, publicDir = path.resolve(HERE, '../public'), port = 0, host = '127.0.0.1', downloadOptions = {} } = {}) {
   if (typeof writeKey !== 'string' || writeKey.length < 32 || /[\r\n]/.test(writeKey)) throw new TypeError('A private capture write key of at least 32 characters is required.');
   const publicRoot = await realpath(publicDir);
+  const downloads = createDownloadHandler({ ...downloadOptions, writeKey, publicDir: publicRoot });
   let snapshot = structuredClone(DEFAULT_CAPTURE_SNAPSHOT);
   let receipt = null;
   let syncedAt = null;
@@ -101,6 +103,7 @@ export async function createCaptureRelay({ writeKey, publicDir = path.resolve(HE
     if (receipt) res.setHeader('X-Twinkle-Sync', receipt.nonce);
     try {
       const pathname = (req.url || '').split('?')[0];
+      if (await downloads.handle(req, res, pathname)) return;
       if (pathname === '/api/sync') {
         if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
         if (!authenticated(req, writeKey)) return json(res, 401, { error: 'Unauthorized.' });
