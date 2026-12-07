@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Belle � Hot dog rain</title>
+<style>html,body,video{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}video{display:block;object-fit:contain;pointer-events:none}video[hidden]{display:none}</style>
+</head>
+<body><video aria-label="Hot dog rain" src="/media/Belle-Hot-Dog-Rain.webm" autoplay muted playsinline preload="auto" disablepictureinpicture></video>
+<script>
+const video = document.querySelector('video');
+video.addEventListener('ended', () => { video.hidden = true; });
+window.addEventListener('pageshow', event => {
+  if (event.persisted) { video.hidden = false; video.currentTime = 0; video.play().catch(() => {}); }
+});
+</script></body></html>
