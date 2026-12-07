@@ -1,0 +1,65 @@
+{
+  "name": "twinkle-creator-studio",
+  "version": "1.0.0",
+  "description": "An independent Christmas gift goal studio for one creator.",
+  "private": true,
+  "type": "module",
+  "main": "src/desktop.mjs",
+  "author": "Twinkle Studio",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev:server": "node src/dev-server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "package:win": "electron-builder --win portable zip --x64",
+    "package:dir": "electron-builder --win dir --x64"
+  },
+  "dependencies": {
+    "tiktok-live-api-sdk": "0.4.0-beta1",
+    "tiktok-live-connector": "2.5.0"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.twinkle.creatorstudio",
+    "productName": "Twinkle Creator Studio",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/desktop.mjs",
+      "src/persistence.mjs",
+      "src/goal-engine.mjs",
+      "src/live-controller.mjs",
+      "src/server.mjs",
+      "src/hosted-capture.mjs",
+      "public/**/*",
+      "package.json",
+      "THIRD-PARTY-NOTICES.txt"
+    ],
+    "extraResources": [
+      {
+        "from": "private/runtime-config.json",
+        "to": "runtime-config.json"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Twinkle-Creator-Studio-${version}-Windows.exe",
+      "requestExecutionLevel": "user"
+    },
+    "artifactName": "Twinkle-Creator-Studio-${version}-${os}-${arch}.${ext}"
+  }
+}

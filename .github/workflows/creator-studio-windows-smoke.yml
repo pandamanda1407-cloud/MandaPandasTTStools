@@ -1,0 +1,92 @@
+name: Creator Studio Windows smoke
+
+on:
+  push:
+    branches:
+      - creator-twinkle-studio
+    paths:
+      - 'creator-twinkle-studio/**'
+      - '.github/workflows/creator-studio-windows-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: creator-studio-windows-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-native-startup:
+    name: Windows native app startup
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: creator-twinkle-studio
+    env:
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Check out the exact pushed commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Validate smoke script syntax
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/windows-smoke.ps1'),
+            [ref]$tokens,
+            [ref]$parseErrors
+          )
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            throw 'The Windows smoke script has PowerShell syntax errors.'
+          }
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Run isolated logic and HTTP tests
+        run: npm test
+
+      - name: Create fake build-only capture configuration
+        run: |
+          $null = New-Item -ItemType Directory -Path private -Force
+          @{
+            baseUrl = 'https://example.com'
+            writeKey = 'twinkle-windows-smoke-only-not-a-production-key'
+          } | ConvertTo-Json | Set-Content -LiteralPath private/runtime-config.json -Encoding utf8
+
+      - name: Build the actual Windows application directory
+        run: npm run package:dir
+
+      - name: Launch and verify the native Windows app
+        env:
+          TWINKLE_SMOKE_TEST: '1'
+        run: ./scripts/windows-smoke.ps1
+
+      - name: Report verified native startup
+        run: |
+          @'
+          ## Windows native startup passed
+
+          The packaged Windows executable opened a responsive native window. Its actual Electron renderer loaded the gift-goal controls, tree artwork, and canvas. Both loopback servers, the overlay page/state, image bytes, light mapping, and graceful application shutdown passed.
+
+          This build used an explicit fake capture key and an isolated local profile. It did not connect to a real TikTok LIVE or the hosted capture service. No application package or private configuration was uploaded as a workflow artifact.
+          '@ | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+      - name: Remove fake private build configuration
+        if: always()
+        run: |
+          Remove-Item -LiteralPath private/runtime-config.json -Force -ErrorAction SilentlyContinue

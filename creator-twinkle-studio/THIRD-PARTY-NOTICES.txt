@@ -1,0 +1,8 @@
+Twinkle Creator Studio includes the following third-party components:
+
+Electron (MIT), Chromium and Node.js: license notices are included with the packaged Electron runtime.
+TikTok-Live-Connector 2.5.0 (MIT) and its npm dependencies: their license files are retained in the application archive.
+
+The creator-specific tree artwork was generated for this project using the approved preview. The application is not affiliated with TikTok, Call of Duty, Activision, Render, or Euler Stream.
+
+TikTok connection signatures use Euler Stream. The public capture route runs on Manda's Render account as authorized for this creator. This app includes only its own capture-write capability; it includes no Render account API key or credentials for other overlays.

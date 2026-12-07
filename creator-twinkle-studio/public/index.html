@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Twinkle Studio · Creator edition</title>
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="m18 2 3.7 10.3L33 14l-8.3 7.5L27 33l-9-5.8L9 33l2.3-11.5L3 14l11.3-1.7Z"/></svg></span>
+        <div><h1>Twinkle Studio</h1><p>CREATOR EDITION</p></div>
+      </div>
+      <span class="header-note"><span class="status-dot idle"></span>Your tree. Your little corner of Christmas.</span>
+    </header>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <main class="studio-layout">
+      <section class="preview-panel" aria-label="Tree preview">
+        <div class="preview-topline">
+          <span class="eyebrow">YOUR TREE</span>
+          <span id="preview-badge" class="small-pill"><span class="status-dot"></span>LIVE VIEW</span>
+        </div>
+        <div class="tree-preview"><twinkle-tree id="studio-tree"></twinkle-tree></div>
+        <div class="preview-footer">
+          <div class="preview-caption"><span>Try the lights</span><button id="back-live" class="text-button" type="button" hidden>Back to live view <svg class="arrow-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></button></div>
+          <div class="preview-steps" role="group" aria-label="Preview tree progress without changing the goal">
+            <button type="button" data-preview="0">Unlit</button>
+            <button type="button" data-preview="25">25%</button>
+            <button type="button" data-preview="50">50%</button>
+            <button type="button" data-preview="75">75%</button>
+            <button type="button" data-preview="100">Fully lit <span aria-hidden="true">✦</span></button>
+          </div>
+          <p class="microcopy">Preview buttons only change this view. They never add gifts to your goal.</p>
+        </div>
+      </section>
+
+      <div class="controls-column">
+        <section class="control-card connection-card">
+          <div class="section-heading"><div><span class="eyebrow">01 · CONNECT</span><h2>Your TikTok LIVE</h2></div><span id="connection-status" class="status-pill"><span class="status-dot idle"></span><span>Not connected</span></span></div>
+          <form id="connect-form" class="connect-form">
+            <label class="field username-field"><span class="sr-only">TikTok username</span><span class="input-prefix">@</span><input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="your_tiktok_username" required></label>
+            <button id="connect-button" class="button secondary" type="submit">Connect</button>
+            <button id="disconnect-button" class="button quiet" type="button" hidden>Disconnect</button>
+          </form>
+          <p id="connection-message" class="helper">Go LIVE on TikTok, then connect your username here.</p>
+          <details class="connection-options"><summary>Connection options</summary><label class="field"><span>Your LIVE connection key <span class="optional">(if required)</span></span><input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Your own Euler Stream key"></label><p class="microcopy">Only needed if the LIVE connection asks for a key. Use your own account; saved keys are never shown here.</p></details>
+        </section>
+
+        <section class="control-card goal-card">
+          <div class="section-heading"><div><span class="eyebrow">02 · GIFT GOAL</span><h2>Light the tree together</h2></div><span class="card-icon" aria-hidden="true">✧</span></div>
+          <div class="goal-form">
+            <div class="gift-field">
+              <label id="gift-picker-label">Choose a gift</label>
+              <div class="gift-picker" id="gift-picker">
+                <button id="gift-picker-button" class="gift-picker-button" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="gift-options" aria-labelledby="gift-picker-label gift-selected-name">
+                  <span id="gift-selected-art" class="gift-art" aria-hidden="true">✦</span><span class="gift-selected-copy"><span id="gift-selected-name">Choose a gift</span><span id="gift-selected-cost">Low cost to high</span></span><span class="chevron" aria-hidden="true">⌄</span>
+                </button>
+                <div id="gift-dropdown" class="gift-dropdown" hidden>
+                  <label class="gift-search-wrap"><span aria-hidden="true">⌕</span><input id="gift-search" type="search" placeholder="Search gifts…" aria-label="Search gifts" autocomplete="off"></label>
+                  <div class="dropdown-note"><span>LOWEST COST FIRST</span><span id="gift-results-count"></span></div>
+                  <div id="gift-options" role="listbox" aria-label="Available gifts, ordered by coin cost"></div>
+                  <p id="gift-empty" class="gift-empty" hidden>No matching gifts. Try another name.</p>
+                </div>
+              </div>
+            </div>
+            <label class="field quantity-field"><span>How many?</span><input id="goal-quantity" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="100" required></label>
+          </div>
+          <div class="catalog-row"><span id="catalog-status">Gift list will update when you connect.</span><button id="refresh-gifts" class="text-button" type="button">Refresh gifts now</button></div>
+          <p id="catalog-error" class="helper warning-copy" hidden></p>
+          <button id="apply-goal" class="button primary full-width" type="button"><span>Set gift goal</span><svg class="arrow-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></button>
+          <p class="microcopy centered">Setting a gift goal starts its count at zero.</p>
+
+          <div class="goal-progress-block">
+            <div class="progress-labels"><span id="active-goal-name">Current gift goal</span><span id="goal-progress-number"><strong>0</strong> / 100</span></div>
+            <div id="progress-track" class="progress-track" role="progressbar" aria-label="Gift goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
+            <div class="progress-details"><span id="goal-status-text">Waiting for gifts</span><button id="reset-goal" class="text-button" type="button" title="Start this goal again at zero"><svg class="arrow-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 1-1.4-2.8M13 2v4H9"/></svg> Reset goal</button></div>
+          </div>
+
+          <div class="toggle-row auto-reset-row"><div><label for="auto-reset">Auto-reset the goal</label><p id="reset-mode-help">Off: keep the tree lit until you press Reset.</p></div><label class="switch"><input id="auto-reset" type="checkbox"><span class="switch-track" aria-hidden="true"></span><span class="sr-only">Auto-reset the goal</span></label></div>
+        </section>
+
+        <section class="control-card text-card">
+          <div class="section-heading"><div><span class="eyebrow">03 · GOAL TEXT</span><h2>A little encouragement</h2></div><label class="switch"><input id="show-text" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span><span class="sr-only">Show gift goal text</span></label></div>
+          <p class="helper text-helper">Show how many more gifts will light the tree.</p>
+          <div id="text-controls" class="text-controls">
+            <div class="font-color-row"><label class="field"><span>Font</span><select id="text-font"><option value="clean">Clean · Segoe UI</option><option value="rounded">Rounded · Trebuchet</option><option value="elegant">Elegant · Georgia</option><option value="bold">Bold · Impact</option></select></label><div class="color-field"><label for="text-color">Text color</label><div class="color-options" role="group" aria-label="Text color choices"><button type="button" class="color-swatch" data-color="#fff7ec" style="--swatch:#fff7ec" aria-label="White" title="White"></button><button type="button" class="color-swatch" data-color="#ffd782" style="--swatch:#ffd782" aria-label="Warm gold" title="Warm gold"></button><button type="button" class="color-swatch" data-color="#ef6b73" style="--swatch:#ef6b73" aria-label="Red" title="Red"></button><button type="button" class="color-swatch" data-color="#bdeeff" style="--swatch:#bdeeff" aria-label="Icy blue" title="Icy blue"></button><label class="custom-color" title="Choose any color"><input id="text-color" type="color" value="#fff7ec" aria-label="Custom text color"><span aria-hidden="true">+</span></label></div></div></div>
+            <label class="size-field"><span>Text size <output id="text-size-value" for="text-size">32</output></span><input id="text-size" type="range" min="20" max="56" step="1" value="32"></label>
+          </div>
+        </section>
+
+        <section class="control-card capture-card">
+          <div class="section-heading"><div><span class="eyebrow">04 · LIVE STUDIO</span><h2>Your capture link</h2></div><span id="capture-badge" class="status-pill"><span class="status-dot idle"></span><span>Not ready</span></span></div>
+          <p id="capture-message" class="helper">Your HTTPS .com link connects automatically when the app opens.</p>
+          <div class="capture-link-row"><input id="capture-url" readonly aria-label="Verified LIVE Studio capture URL" placeholder="Your capture link" spellcheck="false"><button id="copy-capture" class="button secondary" type="button" disabled>Copy</button></div>
+          <div class="capture-bottom-row"><p class="microcopy">Keep this app open while streaming.</p><button id="retry-capture" class="text-button" type="button">Retry connection</button></div>
+        </section>
+        <footer class="controls-footer"><span aria-hidden="true">✦</span> Made for your stream, one little light at a time.</footer>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>
