@@ -13,14 +13,26 @@ const DEFAULT_STATE = {
 };
 
 let mappingPromise;
+const seededFraction = seed => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
+
 function loadMapping() {
   mappingPromise ||= fetch('/assets/lights.json', { cache: 'no-cache' })
     .then(r => { if (!r.ok) throw new Error('Light placement unavailable'); return r.json(); })
     .then(data => {
       const validPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
-      const bulbs = (Array.isArray(data.bulbs) ? data.bulbs : []).filter(validPoint).map((p, i) => ({
-        ...p, size: Math.min(.05, Math.max(.003, Number(p.size) || .012)), phase: Number(p.phase) || i * 2.399
-      })).sort((a, b) => b.y - a.y || a.x - b.x);
+      const bulbs = (Array.isArray(data.bulbs) ? data.bulbs : []).filter(validPoint).map((p, i) => {
+        const seed = i + p.x * 17 + p.y * 29;
+        return {
+          ...p, size: Math.min(.05, Math.max(.003, Number(p.size) || .012)), phase: Number(p.phase) || i * 2.399,
+          // Stable individual periods keep adjacent bulbs from pulsing together.
+          twinklePeriod: 2500 + seededFraction(seed) * 3500,
+          glintPeriod: 8500 + seededFraction(seed + 73) * 5500,
+          glintOffset: seededFraction(seed + 139) * 14000
+        };
+      }).sort((a, b) => b.y - a.y || a.x - b.x);
       return { ...data, bulbs, star: validPoint(data.star) ? { ...data.star, size: Number(data.star.size) || .14 } : null };
     });
   return mappingPromise;
@@ -74,7 +86,7 @@ export class TwinkleTree extends HTMLElement {
     this._tick = t => {
       if (!this.isConnected) return;
       if (t - this._lastFrame >= 32) {
-        if (!document.hidden) this.drawLights(this._reducedMotion.matches ? 0 : t);
+        if (!document.hidden) this.drawLights(t);
         this._lastFrame = t;
       }
       this._raf = requestAnimationFrame(this._tick);
@@ -96,7 +108,7 @@ export class TwinkleTree extends HTMLElement {
         this.dispatchEvent(new CustomEvent('tree-error'));
       };
       this._image.src = '/assets/tree.png';
-      loadMapping().then(mapping => { this._mapping = mapping; this.drawLights(0); }).catch(error => {
+      loadMapping().then(mapping => { this._mapping = mapping; this.drawLights(); }).catch(error => {
         console.warn(error.message);
         this.dispatchEvent(new CustomEvent('tree-lights-error'));
       });
@@ -115,14 +127,14 @@ export class TwinkleTree extends HTMLElement {
     if (!value?.settings || !value?.goal) return;
     this._state = value;
     this.renderText();
-    this.drawLights(0);
+    this.drawLights();
   }
 
   get state() { return this._state; }
   set previewProgress(value) {
     this._preview = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
     this.renderText();
-    this.drawLights(0);
+    this.drawLights();
   }
   get previewProgress() { return this._preview; }
 
@@ -157,10 +169,10 @@ export class TwinkleTree extends HTMLElement {
       this._canvas.height = pixelHeight;
     }
     this._dimensions = { width, height, dpr };
-    this.drawLights(0);
+    this.drawLights();
   }
 
-  drawLights(time) {
+  drawLights(time = performance.now()) {
     const { width, height, dpr } = this._dimensions;
     if (!width || !height || !this._context) return;
     const ctx = this._context;
@@ -170,22 +182,28 @@ export class TwinkleTree extends HTMLElement {
     const complete = this._preview === null ? Boolean(this._state.goal.complete) : this._preview >= 1;
     const bulbs = this._mapping.bulbs;
     const litCount = complete ? bulbs.length : Math.floor(progress * bulbs.length);
+    const reducedMotion = this._reducedMotion.matches;
+    const motionTime = reducedMotion ? 0 : time;
+    const glints = [];
     for (let i = 0; i < litCount; i++) {
       const b = bulbs[i];
       const x = b.x * width, y = b.y * height;
       const radius = Math.max(.7, b.size * width / 2);
-      const flicker = .86 + Math.sin(time * .00105 + b.phase) * .08 + Math.sin(time * .0017 + b.phase * .8) * .035;
+      const wave = .5 + .5 * Math.sin(motionTime * Math.PI * 2 / b.twinklePeriod + b.phase);
+      const swell = wave * wave * (3 - 2 * wave);
+      const brightness = reducedMotion ? .9 : .29 + .71 * swell;
+      const haloRadius = radius * (reducedMotion ? 6 : 4.6 + 2.4 * swell);
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate((Number(b.angle) || 0) * Math.PI / 180);
-      ctx.globalAlpha = flicker;
-      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 6);
+      ctx.globalAlpha = brightness;
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, haloRadius);
       halo.addColorStop(0, 'rgba(255,228,161,.8)');
       halo.addColorStop(.18, 'rgba(255,185,66,.39)');
       halo.addColorStop(.48, 'rgba(255,166,44,.14)');
       halo.addColorStop(1, 'rgba(255,150,25,0)');
       ctx.fillStyle = halo;
-      ctx.beginPath();ctx.arc(0, 0, radius * 6, 0, Math.PI * 2);ctx.fill();
+      ctx.beginPath();ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);ctx.fill();
       const core = ctx.createRadialGradient(-radius * .15, -radius * .3, 0, 0, 0, radius * 1.65);
       core.addColorStop(0, '#fffef1');core.addColorStop(.32, '#fff3c4');core.addColorStop(.65, '#ffd77b');core.addColorStop(1, 'rgba(255,164,46,.35)');
       ctx.fillStyle = core;
@@ -193,8 +211,34 @@ export class TwinkleTree extends HTMLElement {
       ctx.fillStyle = 'rgba(255,255,240,.8)';
       ctx.beginPath();ctx.ellipse(-radius * .2, -radius * .4, radius * .23, radius * .6, 0, 0, Math.PI * 2);ctx.fill();
       ctx.restore();
+      if (!reducedMotion) {
+        // A soft, one-second glint stays attached to this earned bulb.
+        const position = (motionTime + b.glintOffset) % b.glintPeriod;
+        const distance = Math.abs(position - b.glintPeriod / 2);
+        if (distance < 500) {
+          const pulse = .5 + .5 * Math.cos(Math.PI * distance / 500);
+          glints.push({ x, y, radius, strength: pulse * pulse, rotation: b.phase * .17 });
+        }
+      }
     }
-    if (complete && this._mapping.star) this.drawStar(ctx, this._mapping.star, width, height, time);
+    // Keep sparkle sparse, even when many independent cycles happen to overlap.
+    glints.sort((a, b) => b.strength - a.strength);
+    for (const glint of glints.slice(0, 3)) this.drawGlint(ctx, glint);
+    if (complete && this._mapping.star) this.drawStar(ctx, this._mapping.star, width, height, motionTime);
+  }
+
+  drawGlint(ctx, { x, y, radius, strength, rotation }) {
+    const reach = radius * (2.2 + strength * 1.3);
+    const waist = radius * .24;
+    ctx.save();ctx.translate(x, y);ctx.rotate(rotation);
+    ctx.globalAlpha = strength * .7;
+    ctx.fillStyle = '#fff4d4';ctx.shadowColor = '#ffd58b';ctx.shadowBlur = radius * 1.5;
+    ctx.beginPath();ctx.moveTo(0, -reach);
+    ctx.quadraticCurveTo(waist, -waist, reach * .7, 0);
+    ctx.quadraticCurveTo(waist, waist, 0, reach);
+    ctx.quadraticCurveTo(-waist, waist, -reach * .7, 0);
+    ctx.quadraticCurveTo(-waist, -waist, 0, -reach);
+    ctx.closePath();ctx.fill();ctx.restore();
   }
 
   drawStar(ctx, star, width, height, time) {

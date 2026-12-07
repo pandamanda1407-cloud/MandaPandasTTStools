@@ -86,10 +86,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
           $repo = 'pandamanda1407-cloud/MandaPandasTTStools'
-          $tag = 'creator-studio-download-v1'
-          $assetName = 'Twinkle-Creator-Studio-1.0.0-win-x64.zip'
+          $tag = 'creator-studio-download-v2'
+          $assetName = 'Twinkle-Creator-Studio-1.0.1-win-x64.zip'
           $zipPath = Join-Path $PWD "dist/$assetName"
-          $manifestPath = Join-Path $PWD 'dist/Twinkle-Creator-Studio-1.0.0-win-x64.manifest.json'
+          $manifestPath = Join-Path $PWD 'dist/Twinkle-Creator-Studio-1.0.1-win-x64.manifest.json'
           if ($env:RELEASE_COMMIT -notmatch '^[0-9a-f]{40}$') {
             throw 'The release must target the exact pushed commit.'
           }
@@ -132,7 +132,7 @@ jobs:
           [ordered]@{
             schemaVersion = 1
             package = 'twinkle-creator-studio'
-            version = '1.0.0'
+            version = '1.0.1'
             commit = $env:RELEASE_COMMIT
             asset = $assetName
             sha256 = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -141,7 +141,7 @@ jobs:
           } | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding utf8
 
           # Never replace an existing release or move a tag to another commit.
-          $existingReleaseIds = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | select(.tag_name == "creator-studio-download-v1") | .id'
+          $existingReleaseIds = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | select(.tag_name == "creator-studio-download-v2") | .id'
           if ($LASTEXITCODE -ne 0) {
             throw 'Could not verify that the download release is absent.'
           }

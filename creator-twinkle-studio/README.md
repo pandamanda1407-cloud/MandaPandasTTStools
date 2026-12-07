@@ -12,7 +12,7 @@ A Windows desktop studio for one custom Christmas gift-goal tree. The approved s
 
 ## Goal behavior
 
-Only the selected gift advances the goal. The app counts the number of gifts, not their total coin value. Lights turn on from the lowest branches upward. At completion all lights and the star glow.
+Only the selected gift advances the goal. The app counts the number of gifts, not their total coin value. Lights turn on from the lowest branches upward. Lit bulbs gently twinkle at different times, with small warm glints; unearned bulbs stay dark. At completion all lights and the star glow.
 
 **Manual mode:** the completed tree remains lit until **Reset goal** is pressed.
 

@@ -6,7 +6,7 @@ import os from 'node:os';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-export const GENERIC_ZIP_URL = 'https://github.com/pandamanda1407-cloud/MandaPandasTTStools/releases/download/creator-studio-download-v1/Twinkle-Creator-Studio-1.0.0-win-x64.zip';
+export const GENERIC_ZIP_URL = 'https://github.com/pandamanda1407-cloud/MandaPandasTTStools/releases/download/creator-studio-download-v2/Twinkle-Creator-Studio-1.0.1-win-x64.zip';
 export const CONFIGURED_ZIP_NAME = 'Twinkle-Creator-Studio-Windows.zip';
 const CAPTURE_BASE_URL = 'https://nanu-twinkle-tree.onrender.com';
 const MAX_CENTRAL_BYTES = 16 * 1024 * 1024;
@@ -128,8 +128,8 @@ async function existingFile(filename) {
 export function createDownloadHandler({ writeKey, publicDir, cacheDir = path.join(os.tmpdir(), 'twinkle-download-cache'), fetchImpl = globalThis.fetch } = {}) {
   const capability = deriveDownloadCapability(writeKey);
   const expected = Buffer.from(capability);
-  const cacheId = createHmac('sha256', writeKey).update('configured-zip-cache-v1').digest('hex').slice(0, 24);
-  const sourcePath = path.join(cacheDir, 'creator-studio-download-v1-generic.zip');
+  const cacheId = createHmac('sha256', writeKey).update('configured-zip-cache-v2').digest('hex').slice(0, 24);
+  const sourcePath = path.join(cacheDir, 'creator-studio-download-v2-generic.zip');
   const configuredPath = path.join(cacheDir, `creator-studio-${cacheId}.zip`);
   let preparing = null;
   async function prepare() {
