@@ -52,7 +52,10 @@ function Invoke-CdpEvaluation {
     $socket = [System.Net.WebSockets.ClientWebSocket]::new()
     $timeout = [System.Threading.CancellationTokenSource]::new(10000)
     try {
-        $socket.ConnectAsync([Uri]$DebuggerUrl, $timeout.Token).GetAwaiter().GetResult()
+        # PowerShell exposes the runtime Task<VoidTaskResult> return values even
+        # though these operations are declared Task. Suppress them explicitly:
+        # this function must return exactly one object, the evaluated DOM value.
+        $null = $socket.ConnectAsync([Uri]$DebuggerUrl, $timeout.Token).GetAwaiter().GetResult()
         $command = @{
             id = 1
             method = 'Runtime.evaluate'
@@ -60,7 +63,7 @@ function Invoke-CdpEvaluation {
         } | ConvertTo-Json -Depth 8 -Compress
         $encoded = [System.Text.Encoding]::UTF8.GetBytes($command)
         $segment = [System.ArraySegment[byte]]::new($encoded)
-        $socket.SendAsync($segment, [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $timeout.Token).GetAwaiter().GetResult()
+        $null = $socket.SendAsync($segment, [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $timeout.Token).GetAwaiter().GetResult()
 
         while (-not $timeout.IsCancellationRequested) {
             $responseStream = [System.IO.MemoryStream]::new()
@@ -176,21 +179,40 @@ try {
 '@
     $rendererReady = $false
     $rendererDeadline = [DateTime]::UtcNow.AddSeconds(30)
+    $rendererDiagnostic = 'The renderer has not been inspected yet.'
+    $previousRendererDiagnostic = ''
     do {
         Assert-AppProcess -Process $appProcess
         try {
             $targets = @(Get-LocalJson 'http://127.0.0.1:41744/json/list')
             $target = $targets | Where-Object { $_.type -eq 'page' -and $_.url -like 'http://127.0.0.1:41742/*' } | Select-Object -First 1
             if ($null -ne $target) {
-                $dom = Invoke-CdpEvaluation -DebuggerUrl $target.webSocketDebuggerUrl -Expression $expression
+                $domValues = @(Invoke-CdpEvaluation -DebuggerUrl $target.webSocketDebuggerUrl -Expression $expression)
+                if ($domValues.Count -ne 1 -or $domValues[0].PSObject.Properties.Name -notcontains 'ready') {
+                    throw 'CDP inspection returned an unexpected value instead of one DOM result object.'
+                }
+                $dom = $domValues[0]
                 $rendererReady = $dom.ready -and $dom.title -match 'Twinkle' -and $dom.treeDefined -and
                     $dom.imageLoaded -and $dom.canvasReady -and $dom.controlsReady -and $dom.giftSelected -eq 'Rose'
+                $rendererDiagnostic = $dom | Select-Object ready, title, treeDefined, imageLoaded, canvasReady, controlsReady, giftSelected | ConvertTo-Json -Compress
+            }
+            else {
+                $rendererDiagnostic = "No studio page target was found among $($targets.Count) local debugging targets."
             }
         }
-        catch { $rendererReady = $false }
+        catch {
+            $rendererReady = $false
+            # Never print a page URL containing the local admin token.
+            $safeMessage = $_.Exception.Message -replace '(?i)\b(?:https?|wss?)://[^\s"''<>]+', '[local debugging URL]'
+            $rendererDiagnostic = "Renderer inspection error: $safeMessage"
+        }
+        if ($rendererDiagnostic -ne $previousRendererDiagnostic) {
+            Write-Host "Renderer check: $rendererDiagnostic"
+            $previousRendererDiagnostic = $rendererDiagnostic
+        }
         if (-not $rendererReady) { Start-Sleep -Milliseconds 500 }
     } until ($rendererReady -or [DateTime]::UtcNow -ge $rendererDeadline)
-    if (-not $rendererReady) { throw 'The native Electron renderer did not load its controls, tree image, and drawing canvas.' }
+    if (-not $rendererReady) { throw "The native Electron renderer did not load its controls, tree image, and drawing canvas. Last check: $rendererDiagnostic" }
 
     # Detect an application that starts and immediately crashes after serving a
     # successful first request. All verification traffic remains on loopback.
