@@ -18,14 +18,17 @@ function badge(user){
   knownBadges.set(key,level);emit({type:'badge',room:room(),level,...who});
 }
 client.on('gift',e=>{
-  const recipient=e.toUser?.uniqueId||e.toUser?.displayId;
+  const recipient=String(e.toUser?.uniqueId||e.toUser?.displayId||'').trim().replace(/^@/,'');
   if(recipient&&recipient.toLowerCase()!==channel.toLowerCase())return;
   badge(e.user);
   const details=e.giftDetails||{};
-  const giftId=id(e.giftId)||id(e.gift?.id)||id(details.id),extra=catalog.get(giftId)||e.extendedGiftInfo;
-  const giftType=e.gift?.type??e.gift?.giftType??details.type??details.giftType??extra?.type;
-  const streak=Number(giftType)===1||e.gift?.combo===true||details.combo===true||extra?.combo===true||
-    (!giftType&&id(e.groupId)&&Number(e.repeatCount)>1)||giftType==null&&id(e.groupId);
+  const giftId=id(e.giftId)||id(e.gift?.id)||id(e.gift?.giftId)||id(details.id)||id(details.giftId)||id(e.extendedGiftInfo?.id);
+  const extra=catalog.get(giftId)||e.extendedGiftInfo;
+  // Only type 1 sends a separate end-of-streak packet. A combo flag or group
+  // ID can also appear on one-shot gifts like Fruit Friends and Chasing the Dream.
+  const giftType=[e.gift?.type,e.gift?.giftType,details.type,details.giftType,e.giftType,
+    extra?.type,extra?.giftType,e.extendedGiftInfo?.type].map(Number).find(type=>type>0);
+  const streak=giftType===1;
   if(streak&&Number(e.repeatEnd)!==1)return;
   const who=identity(e.user);
   const group=id(e.groupId);
@@ -40,7 +43,8 @@ client.on('gift',e=>{
   const themeText=[e.gift?.describe,extra?.describe,banner?.key,banner?.defaultPattern,
     catalogBanner?.key,catalogBanner?.defaultPattern,catalogBanner?.default_pattern]
     .filter(value=>typeof value==='string').map(value=>value.slice(0,160)).join(' ');
-  emit({type:'gift',room:room()||id(e.common?.roomId),giftId,name:e.gift?.name||details.giftName||details.name||extra?.name||'',
+  emit({type:'gift',room:room()||id(e.common?.roomId),giftId,name:[e.gift?.name,e.giftName,details.giftName,details.name,extra?.name,e.extendedGiftInfo?.name]
+      .find(value=>typeof value==='string'&&value.trim())?.trim()||'',
     diamonds:unitCoins,themeText,
     count:Number.isSafeInteger(quantity)&&quantity>0?quantity:1,transaction,...who});
 });
