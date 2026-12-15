@@ -15,7 +15,23 @@ const port=18472,key=randomBytes(24).toString('hex'),origin='http://127.0.0.1:'+
 const child=spawn(process.execPath,['polar-globe/server.mjs'],{env:{...process.env,PORT:String(port),GLOBE_GIFT_KEY:key,GLOBE_TEST:'1'},stdio:'inherit'});let feed;
 try{let health;for(let n=0;n<100;n++){try{health=await (await fetch(origin+'/health')).json();break;}catch{await delay(50);}}assert(health?.ready);assert(['hosted','desktop'].includes(health.mode));
  const html=await (await fetch(origin+'/overlay')).text();assert.match(html,/background:transparent/);
- assert.match(html,/<img src="\/settled-globe\.webp"/);assert.doesNotMatch(html,/<video\b/);
+ assert.match(html,/<img src="\/polar-bear-idle\.webp"/);assert.doesNotMatch(html,/<video\b/);
+ const idle = await fetch(origin+'/polar-bear-idle.webp');
+ assert.equal(idle.status,200);
+ assert.equal(idle.headers.get('content-type'),'image/webp');
+ const image = Buffer.from(await idle.arrayBuffer());
+ assert.equal(image.toString('ascii',8,12),'WEBP');
+ let loops, frames = 0;
+ for(let offset = 12; offset + 8 <= image.length;){
+   const type = image.toString('ascii',offset,offset+4);
+   const size = image.readUInt32LE(offset+4);
+   assert(offset+8+size <= image.length);
+   if(type === 'ANIM') loops = image.readUInt16LE(offset+12);
+   if(type === 'ANMF') frames++;
+   offset += 8 + size + (size % 2);
+ }
+ assert.equal(loops,0,'The bear should keep moving between gifts');
+ assert(frames>1,'The idle artwork must contain animated poses');
  const settled=await fetch(origin+'/settled-globe.webp');assert.equal(settled.status,200);
  assert.equal(settled.headers.get('content-type'),'image/webp');
  assert.equal(Buffer.from(await settled.arrayBuffer()).toString('ascii',8,12),'WEBP');
