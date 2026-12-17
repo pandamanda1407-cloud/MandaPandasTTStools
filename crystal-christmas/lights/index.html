@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="icon" href="data:,">
+<title>Manda • Twinkling white C9 lights</title>
+<style>
+html,body,canvas{display:block;margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important}
+canvas{pointer-events:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas aria-label="A single strand of twinkling white vintage Christmas lights on a transparent background"></canvas>
+<script>
+'use strict';
+(() => {
+const surface=document.querySelector('canvas');
+const out=surface.getContext('2d',{alpha:true});
+const pi=Math.PI,tau=pi*2;
+const {min,max,cos,sin,round,abs,pow}=Math;
+const rgba=(v,a)=>'rgba('+v+','+v+','+v+','+a+')';
+let seed=82477;
+function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
+function canvas(w,h){const el=document.createElement('canvas');el.width=w;el.height=h;return el}
+function stops(g,pairs){for(const [at,color] of pairs)g.addColorStop(at,color);return g}
+function line(c,p,w,color){
+ c.lineWidth=w;c.strokeStyle=color;c.lineCap='round';c.lineJoin='round';c.stroke(p);
+}
+function oval(c,x,y,rx,ry,color,rot=0) {
+ c.beginPath();c.ellipse(x,y,rx,ry,rot,0,tau);c.fillStyle=color;c.fill()
+}
+function pill(c,x,y,w,h,r,color){
+ c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();
+}
+function strokePath(c,d,w,color){line(c,new Path2D(d),w,color)}
+function bevel(c,x,y,w,h,r,colors){
+ pill(c,x,y,w,h,r,stops(c.createLinearGradient(x,0,x+w,0),colors))
+}
+// Object space points from the socket at y=0 to the rounded glass tip at y=57.
+const glass=new Path2D('M-6.3 15.4 C-6.2 19.2 -12.35 20.9 -12.35 30.1 C-12.35 40.2 -5.7 51.3 -1.04 56.05 Q0 57.1 1.04 56.05 C5.7 51.3 12.35 40.2 12.35 30.1 C12.35 20.9 6.2 19.2 6.3 15.4 Z');
+const enamel=[[0,'#061311'],[.09,'#142d26'],[.2,'#36594a'],[.26,'#769383'],[.38,'#345244'],[.65,'#102c21'],[.84,'#081710'],[.96,'#244439'],[1,'#0b1413']];
+const ring=[[0,'#251d15'],[.08,'#866845'],[.22,'#ded0ae'],[.3,'#fffde2'],[.39,'#b19b72'],[.5,'#8c7042'],[.79,'#4e402b'],[.91,'#ae9b73'],[1,'#352e21']];
+function socket(c){
+ oval(c,0,.1,8,3.6,'#05170f');
+ bevel(c,-6.2,-2.7,12.4,7.6,2.4,enamel);
+ bevel(c,-8.05,.45,16.1,13.7,2.6,enamel);
+ for(let k=-6;k<=6;k+=2) {
+  const x=k+.34*Math.sin(k*.38);
+  pill(c,x-.43,3.05,.86,8.6,.4,'#011410a6');
+  pill(c,x-.91,3.25,.47,8.1,.21,'#ebfff554');
+ }
+ bevel(c,-8.6,1.05,17.2,2.3,1,enamel);
+ bevel(c,-8.9,11.2,17.8,3.75,1.2,enamel);
+ bevel(c,-7.55,14.5,15.1,2.15,.75,ring);
+ strokePath(c,'M-7.8 12 Q0 13.3 7.7 12',.54,'#b9d7c191');
+ strokePath(c,'M-6.9 16.6 Q0 17.6 6.9 16.6',.82,'#252b2a');
+}
+// The silvered edge and glass highlights stay visible over pale scenes.
+function buildBulb(){
+ const img=canvas(160,268),c=img.getContext('2d');
+ c.scale(4,4);c.translate(20,6);
+ c.save();
+ c.shadowBlur=7;c.shadowColor='rgba(0,0,0,.40)';c.shadowOffsetY=1.6;
+ c.fillStyle='#999da1';c.fill(glass);c.restore();
+ c.save();c.clip(glass);
+ c.fillStyle=stops(c.createRadialGradient(-2,30,1,0,32,27),[
+ [0,'#d7d7d7'],[.25,'#adadad'],[.53,'#878787'],[.74,'#737373'],[1,'#e8e8e8']]);
+ c.fillRect(-14,15,28,45);
+ c.fillStyle=stops(c.createLinearGradient(-12.4,0,12.4,0),[
+ [0,'#3f424798'],[.075,'#fbffff9c'],[.14,'#ffffff10'],[.28,'#ffffff38'],[.55,'#ffffff00'],[.81,'#24272c26'],[.96,'#171d2852'],[1,'#ffffff77']]);
+ c.fillRect(-14,15,28,45);
+ c.fillStyle=stops(c.createLinearGradient(0,16,0,24),[[0,'#131719a8'],[.44,'#44444440'],[1,'#55555500']]);
+ c.fillRect(-12,16,24,8);
+ strokePath(c,'M-7.15 22 Q-12.9 29 -7 41.2',1.6,'#ffffffc7');
+ strokePath(c,'M-8 24 Q-10 27 -9.35 32',1.22,'#fff');
+ strokePath(c,'M7.3 22.9 Q11.45 27.5 9.25 35',.85,'#ffffffa1');
+ strokePath(c,'M-6.1 44.8 Q-4.3 49.4 -1.1 53.1',.84,'#ffffffd9');
+ oval(c,-5.4,23.8,.94,2.6,'#fff',.42);
+ oval(c,7.2,38,.85,1.5,'#ffffffb2',.2);
+ strokePath(c,'M-2 16.8 L-3.15 31.8 M2 16.8 L3.15 31.8',.56,'#89898983');
+ strokePath(c,'M-3.15 31.8 Q-2.1 34.2 -1.4 33.9 L0 34.9 1.4 33.9 Q2.1 34.2 3.15 31.8',1.35,'#fff');
+ c.restore();line(c,glass,.72,'#595c6199');
+ socket(c);return img;
+}
+function buildIllumination(){
+ const img=canvas(160,268),c=img.getContext('2d');
+ c.scale(4,4);c.translate(20,6);c.clip(glass);
+ c.fillStyle=stops(c.createRadialGradient(.5,32,2,0,32,24),[
+ [0,'#fff'],[.28,'#fffffff8'],[.64,'#ffffffc3'],[.9,'#ffffff9f'],[1,'#ffffff74']]);
+ c.fillRect(-14,17,28,42);return img
+}
+function lightMap(){
+ const g=canvas(256,256),c=g.getContext('2d');
+ c.fillStyle=stops(c.createRadialGradient(128,128,0,128,128,128),[
+ [0,'#fff'],[.115,'#ffffffdb'],[.20,'#ffffffa6'],[.32,'#ffffff62'],
+ [.50,'#ffffff28'],[.72,'#ffffff0b'],[1,'#ffffff00']]);
+ c.fillRect(0,0,256,256);return g
+}
+const bulb=buildBulb(),on=buildIllumination(),bloom=lightMap();
+let scene,lights=[],W,H,K;
+function lamp(x,y,dir,scale=1){
+ const z=rand()*tau,phase=rand()*tau;
+ lights.push({x,y,dir,scale:scale*(.972+.055*rand()),z,phase,cycles:5+Math.floor(rand()*6),second:2+Math.floor(rand()*3)})
+}
+// Twin conductors twisted together as a single, uninterrupted insulated cord.
+function flex(c,vertices){
+ const paths=[new Path2D(),new Path2D(),new Path2D()];
+ let arc=0;
+ for(let j=0;j<vertices.length;j++){
+  const [x,y]=vertices[j],a=vertices[(j+vertices.length-1)%vertices.length],b=vertices[(j+1)%vertices.length];
+  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;
+  if(j)arc+=Math.hypot(x-a[0],y-a[1]);
+  for(let k=0;k<3;k++){
+   const s=(k-1)*1.75*sin(arc*.225);
+   paths[k][j?'lineTo':'moveTo'](x-s*dy/d,y+s*dx/d)
+  }
+ }
+ for(const p of paths)p.closePath();
+ line(c,paths[1],5.6,'#061510');
+ for(const p of [paths[0],paths[2]]){
+  line(c,p,3.45,'#06120e');line(c,p,2.38,'#254738');
+  c.save();c.translate(-.48,-.64);line(c,p,.83,'#829886bc');c.restore();
+ }
+}
+function layout(){
+ seed=82477;
+ const cssW=Math.max(1,innerWidth),cssH=Math.max(1,innerHeight);
+ const dpr=min(2160/Math.max(cssW,cssH),max(1,devicePixelRatio,1080/min(cssW,cssH)));
+ const pw=surface.width=round(cssW*dpr),ph=surface.height=round(cssH*dpr);
+ K=min(pw,ph)/1080;W=pw/K;H=ph/K;
+ scene=canvas(pw,ph);lights=[];
+ const c=scene.getContext('2d');c.scale(K,K);
+ c.imageSmoothingQuality='high';out.imageSmoothingQuality='high';
+ const pad=18,corner=48,vertices=[];
+ const cx=[W-corner, W-corner,corner,corner],cy=[corner,H-corner,H-corner,corner];
+ for(let edge=0;edge<4;edge++){
+  const wide=edge%2===0,len=wide?W:H,travel=len-2*corner;
+  const bulbs=Math.max(2,Math.round(travel/83)),phase=[0,1.45,.83,2.34][edge];
+  function position(f){
+   const a=corner+f*travel;
+   const curve=sin(f*pi)*(wide?11:4);
+   const drift=sin(f*pi)*(sin(f*tau*(wide?3:5)+phase)*3.2+sin(f*tau*(wide?5:9)+phase)*1.2);
+   const b=pad+curve+drift;
+   return [[a,b],[W-b,a],[W-a,H-b],[b,H-a]][edge]
+  }
+  for(let i=0;i<Math.ceil(travel);i++)vertices.push(position(i/Math.ceil(travel)));
+  for(let i=0;i<bulbs;i++){
+   const f=(i+.5+(rand()-.5)*.085)/bulbs;
+   let tilt=(rand()-.5)*.38+.19*sin(i*1.2+phase);
+   if(i===0)tilt=-.29;
+   if(i===bulbs-1)tilt=.29;
+   lamp(...position(f),edge*pi/2+tilt)
+  }
+  for(let j=0;j<48;j++){
+   let angle=(edge-1+j/48)*pi/2;
+   let x=cx[edge]+(corner-pad)*cos(angle),y=cy[edge]+(corner-pad)*sin(angle);
+   vertices.push([x,y]);if(j===24)lamp(x,y,(edge+.5)*pi/2,1.04)
+  }
+ }
+ flex(c,vertices);
+ for(const l of lights){
+  c.save();c.translate(l.x,l.y);c.rotate(l.dir);c.scale(l.scale,l.scale);
+  c.drawImage(bulb,-20,-6,40,67);c.restore();
+ }
+ out.setTransform(K,0,0,K,0,0)
+}
+function glow(c,y,r,a){
+ c.globalAlpha=a;c.drawImage(bloom,-r,y-r,r*2,r*2);
+}
+function draw(t){
+ const u=tau*(t%24)/24;
+ out.clearRect(0,0,W,H);out.drawImage(scene,0,0,W,H);
+ for(const l of lights){
+  const slow=sin(l.second*u+l.z);
+  const amp=.5+.5*cos(l.cycles*u+l.phase+.42*slow);
+  const pulse=pow(amp,3.3);
+  const v=.045+.32*amp+.635*pulse;
+  out.save();out.translate(l.x,l.y);out.rotate(l.dir);out.scale(l.scale,l.scale);
+  out.globalAlpha=.032+.91*v;
+  out.drawImage(on,-20,-6,40,67);
+  glow(out,32.9,45+36*v,.052+.6*v);
+  glow(out,32.9,19+17*v,.047+.6*v);
+  glow(out,33.5,11,.60+.38*v);
+  out.restore();
+ }
+}
+let last=-100;
+function animate(ms){
+ if(ms-last>=39){draw(ms/1000);last=ms}
+ requestAnimationFrame(animate)
+}
+function refresh(){layout();draw(performance.now()/1000)}
+refresh();addEventListener('resize',refresh);requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
