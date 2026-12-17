@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Crystal Christmas • Manda's starlit stream background</title>
+<title>Crystal Christmas • Manda's starlit snowflake border</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="icon" href="data:,">
@@ -115,97 +115,61 @@ function light(x,y,rot,idx,scale,tiny=false){
 function jewel(x,y,d,id,angle=0){
  crystals.push({x,y,d,id,angle,cycle:7+random()*8,phase:random()*tau,tip:Math.floor(random()*6)});
 }
-function chain(x,a,b,thick=.85){
- stroke(wire,[[x,a],[x,b]],thick*.66);
- for(let y=a+3;y<b-3;y+=4.6)bead(wire,x,y,1.15*thick);
- bead(wire,x,a,3*thick);bead(wire,x,b-2,3.8*thick)
-}
-function gemDrop(x,y,d) {
- let g=stop(wire.createLinearGradient(x-d*.24,y,x+d*.24,y),[[0,'#ffc598'],[.23,'#fefbfc'],[.38,'#8789d4'],[.54,'#dbf6ff'],[.74,'#9195e8'],[1,'#ffd2cb']]);
- wire.beginPath();wire.moveTo(x,y);wire.lineTo(x+d*.22,y+.44*d);wire.lineTo(x,y+d);wire.lineTo(x-d*.22,y+.44*d);wire.closePath();
- wire.fillStyle=g;wire.fill();wire.lineWidth=.75;wire.strokeStyle='#fff6e5';wire.stroke();
- sparks.push([x,y+.45*d,d*1.15,random()*tau]);
-}
-function pendant(x,y,end,d,id) {
- chain(x,y,end-d*.45);bead(wire,x,end-d*.457,3.55);jewel(x,end,d,id);
-}
-function strand(fn,len,thick,edge){
- const p=[],q=[];
- for(let i=0;i<=len;i+=1){
-  const [x,y]=fn(i/len);p.push([x,y]);
-  const twist=sin(i/14.5+sin(i/37))*2.15+sin(i/38)*1.8;
-  q.push(edge?[x+twist,y]:[x,y+twist])
+// Keep the four rails level all the way to the corners, with a fine
+// braided highlight on either side of each continuous gold strand.
+function borderEdge(vertical,opposite){
+ const across=vertical?1080:1920,along=vertical?1920:1080;
+ const inset=vertical?36:50,sign=opposite?-1:1;
+ function point(u,offset=0){
+  let v=(opposite?across:0)+sign*(inset+offset);
+  return vertical?[v,u]:[u,v];
  }
- stroke(wire,q,.48*thick);stroke(wire,p,thick);
- for(let i=7;i<len;i+=10){
-  const [x,y]=p[i];bead(wire,x,y,thick*(.62+random()*.78));
+ const lead=vertical?50:36;
+ const core=[],strandA=[],strandB=[];
+ for(let u=lead;u<=along-lead;u++){
+  const w=3.65*sin(u/13.8);
+  core.push(point(u));
+  strandA.push(point(u,w));strandB.push(point(u,-w));
  }
-}
-function garland(bottom){
- const sign=bottom?-1:1,Y=y=>bottom?1920-y:y;
- const point=t=>{
-   const x=67+t*946,v=t*4,u=v%1;
-   const lift=[54,38,26,38,54];
-   const i=min(3,Math.floor(v)),f=v-i;
-   const base=lift[i]*(1-f)+lift[i+1]*f;
-   return [x,Y(base+4*f*(1-f)*(i===0||i===3?26:21)+2.4*sin(t*tau*5)+(bottom?6:0))]
- };
- strand(point,946,1,false);
+ path(wire,core,30,'rgba(102,74,122,.07)');
+ path(wire,core,16,'rgba(216,148,111,.085)');
+ stroke(wire,core,1.82);
+ stroke(wire,strandA,.85);stroke(wire,strandB,.74);
+ for(let u=lead+6;u<along-lead;u+=8){
+  bead(wire,...point(u,3.65*sin(u/13.8)),1.5);
+ }
+ const diameters=vertical?[118,68,50,64,52,68,54,68,52,64,50,68,118]:[118,68,56,90,56,68,118];
+ const types=vertical?[0,2,0,1,2,0,2,1,0,2,1,2,1]:[0,2,0,opposite?0:1,0,2,0];
+ const count=diameters.length-1;
+ const step=(along-124)/count;
  const colors=[0,1,0,2,0,0,3,0,1,0,2,0,3,0,0,1];
- for(let i=0;i<4;i++){
-  for(let k=0;k<4;k++){
-   const intervals=[[.305,.475,.642,.803],[.178,.358,.526,.728],[.272,.474,.642,.822],[.197,.358,.525,.695]];
-   const t=(i+intervals[i][k])/4;
-   const [x,y]=point(t);
-   const turn=(k%2?-.49:.35)+(random()-.5)*.54;
-   const a=bottom?PI-turn:turn;
-   light(x,y,a,colors[(i*4+k+(bottom?4:0))%16],.97+random()*.23);
-   if(k<3){let [tx,ty]=point((i+(intervals[i][k]+intervals[i][k+1])*.5)/4);light(tx,ty,0,0,.88+random()*.4,true)}
+ let lampIndex=(opposite?6:0)+(vertical?0:4);
+ for(let i=0;i<count;i++){
+  let u=62+i*step;
+  if(i>0)jewel(...point(u),diameters[i],types[i],sign*(i%2?-.065:.065));
+  const start=u+diameters[i]*.46+14;
+  const end=u+step-diameters[i+1]*.46-14;
+  const n=end-start>73?4:3;
+  for(let j=0;j<n;j++){
+   const pos=start+j*(end-start)/(n-1);
+   const face=(j%2===0?1:-1)*(n===3||i<count/2?1:-1);
+   const tilt=(.15+.14*random())*(j<(n-1)/2?1:-1);
+   const dir=vertical?-sign*face*PI/2+tilt:(sign*face>0?0:PI)+tilt;
+   const c=colors[lampIndex++%colors.length];
+   light(...point(pos,face*2),dir,c,(vertical?1.06:1.17)+random()*.14);
+   if(j<n-1){
+    const m=pos+(end-start)/(2*(n-1));
+    light(...point(m,-3.65*sin(m/13.8)),0,j%2?1:0,1.13+random()*.32,true);
+   }
   }
  }
- for(let k of [1,2,3]){
-  let [x,y]=point(k/4),big=k===2;
-  let size=big?(bottom?94:87):52;
-  let end=Y((big?72:76)+(bottom?7:0));
-  if(bottom){chain(x,end+size*.45,y);jewel(x,end,size,big?0:2)}
-  else pendant(x,y,end,size,big?1:2);
- }
 }
-function side(right){
- const X=x=>right?1080-x:x;
- const point=t=>{
-   const y=63+t*1794,v=right?1.5:0;
-   let x=26+4*sin(y/52+v)+3.6*sin(y/95-v)+2.3*sin(y/27);
-   x+=44*exp(-t*55)+43*exp(-(1-t)*55);
-   if(right)x+=89*exp(-pow((y-490)/65,2));
-   return [X(x),y]
- }
- strand(point,1794,.84,true);
- const flakes=right?[262,751,1020,1300,1585]:[273,566,764,1065,1370,1640];
- for(let j=0;j<flakes.length;j++){
-  const y=flakes[j],[x]=point((y-63)/1794);
-  const size=min(54,1.9*(right?1080-x:x)-3);
-  jewel(x,y,size,[0,2,1,2,0,1][j],(random()-.5)*.4)
- }
- if(right){
-  const [x,y]=point((484-63)/1794);
-  pendant(x,y,580,116,1);
-  chain(x+2,634,667);gemDrop(x+2,667,24);
-  const [u,b]=point((430-63)/1794);
-  chain(u,b,486,.76);gemDrop(u,486,19);
- }
- const seq=[0,3,0,0,1,0,2,0,1,0];
- for(let i=0;i<29;i++){
-  let y=130+i*59.4+random()*9;
-  if(flakes.some(v=>abs(y-v)<35)||y>1792||right&&y>463&&y<590)continue;
-  for(let v of flakes)if(abs(y-v)<48)y=v+(y<v?-48:48);
-  const [x]=point((y-63)/1794);
-  let a=(right?1:-1)*(.69+random()*.81);
-  if(i%3===1&&min(x,1080-x)>25)a=-a*.64;
-  if(right&&y>419&&y<670)a=-.98;
-  light(x,y,a,seq[(i+(right?2:0))%10],.79+random()*.18);
-  let [xx,yy]=point((y-63+28)/1794);
-  if(!flakes.some(v=>abs(yy-v)<25))light(xx,yy,0,i%4?0:1,.79+random()*.46,true);
+function fullBorder(){
+ borderEdge(true,false);borderEdge(true,true);
+ borderEdge(false,false);borderEdge(false,true);
+ for(const x of [62,1018]){
+  jewel(x,62,118,0,x===62?-.13:.13);
+  jewel(x,1858,118,1,x===62?.13:-.13);
  }
 }
 const stars=[];
@@ -262,9 +226,7 @@ function decorations(){
   disc(wire,x,y,size,rgba(tone,(.2+random()*.58)*(1-k*.84)));
   if(size>1.18){paint(wire,aura(tone),x,y,size*13,.32); if(j%3===0)sparks.push([x,y,size*11,random()*tau])}
  }
- side(false);side(true);garland(false);garland(true);
- jewel(68,66,120,0,-.13);jewel(1012,66,120,0,.13);
- jewel(70,1846,124,1,.12);jewel(1010,1846,124,1,-.12);
+ fullBorder();
  sky();
 }
 // Light and specular highlights only. Geometry stays still.
