@@ -1,0 +1,132 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Showdown • Host</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 35% -10%,#154436,#061e19 55%,#041611);color:#fff7df;min-height:100vh;font:16px/1.45 "Segoe UI",Arial,sans-serif}main{max-width:1120px;margin:auto;padding:26px}
+h1,h2,p{margin:0}h1{font: bold clamp(26px,3.3vw,40px)/1.1 Georgia;color:#fff1cd}h2{font: bold 23px Georgia}small,.meta{font-size:14px;color:#c0d6c8}header,.flex,.spread,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread,header{justify-content:space-between}header{margin-bottom:21px}.over,label{font-size:11.5px;text-transform:uppercase;letter-spacing:1.6px;font-weight:750;color:#eeca79}.over{margin-bottom:6px}
+button,input,select{font:inherit;color:inherit;background:#092b24;border:1px solid #376658;border-radius:10px;padding:10px 14px;min-width:0}
+button,select,summary{cursor:pointer}button{font-weight:650;transition:.15s}button:hover:not(:disabled){border-color:#ffde94;filter:brightness(1.15)}button:disabled{opacity:.48;cursor:default}button:active:not(:disabled){transform:translateY(1px)}:focus-visible{outline:3px solid #f7bd50;outline-offset:2px}
+.primary{background:linear-gradient(#ffe4a0,#e6ac49);border:1px solid #fbe2a4;color:#202714;box-shadow:inset 0 1px #ffedc0,0 3px 12px #0002}
+.card{background:#0b3028ee;border:1px solid #305746;border-radius:20px;padding:23px;box-shadow:0 10px 30px #00120d38}#connection{padding:15px 21px;margin-bottom:17px}input{max-width:211px;background:#051f1b}#message{font-weight:bold}#message:before{content:'';display:inline-block;width:10px;aspect-ratio:1;background:#efb85b;border-radius:50%;margin-right:9px}#message.on:before{background:#79edac;box-shadow:0 0 10px #19dc7b}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,29%);gap:20px}.fields{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:13px;margin:20px 0}select{margin-top:6px;width:100%;font:600 15px "Segoe UI",sans-serif;text-transform:none;letter-spacing:0;background:#07251e}
+#prompt{font-size:clamp(25px,3vw,36px);line-height:1.15;margin:10px 0 20px;text-wrap:balance}#solution,#win,.note{border-radius:13px;background:#164638;padding:17px 19px;margin:12px 0 18px}#solution{border-left:3px solid #dfba65}#answer,#winner{font-weight:bold;font-size:24px;line-height:1.25;overflow-wrap:anywhere}#win{background:#631927;color:#fff1cd;border:1px solid #b45852}#step{flex:2;font-size:19px;min-height:55px}#reveal{background:#93273a;border-color:#bf5262;min-height:55px}.actions{margin:15px 0}.pill{background:#154b3e;padding:6px 13px;color:#f6d791;border-radius:25px;font-weight:bold;font-size:14px}
+aside{align-self:start;text-align:center}iframe{background:#500;border:none;width:100%;aspect-ratio:9/16;border-radius:13px;display:block;margin:0 auto 13px;box-shadow:0 0 0 1px #785e39}
+details{margin-top:14px;border-top:1px solid #ffffff21;padding-top:15px}summary{font-weight:bold}#scores div{padding:8px 5px;border-bottom:1px solid #ffffff17;display:flex;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+#danger{border-color:#935752;color:#ffb6a1}.note{background:#54252c;color:#fff0d7}#count{font-variant-numeric:tabular-nums}#tip{margin-top:9px}#options button{font-size:14px;padding:8px 11px}#options{margin-top:10px}#practice{font-size:14px}#locked{margin:10vh auto;max-width:480px}a{color:#ffda88}
+[hidden]{display:none!important}
+@media(max-width:760px){main{padding:13px}.grid{display:block}aside{max-width:265px;margin:20px auto}.card{padding:16px}.fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/3}#channel{width:52%}header button{font-size:14px}#connection{padding:14px}.actions button{flex:auto}}
+</style></head><body><main>
+<div id="locked" class="card">Opening your private controls…</div>
+<div id="app" hidden>
+<header><div><div class="over">★ &nbsp; Manda’s host desk &nbsp; / &nbsp; Private</div><h1>Christmas Showdown</h1></div><div class="flex"><button id="copy">Copy Studio link</button><button id="practice">Practice</button></div></header>
+<div class="card spread" id="connection"><div><div id="message" role="status"></div><div class="meta" id="metrics"></div></div><div class="flex"><input id="channel" aria-label="TikTok username" maxlength="25" placeholder="@TikTok username" spellcheck="false"><button id="connect">Connect LIVE</button></div></div>
+<div id="notice" class="note" role="alert" hidden></div>
+<div id="back" class="note spread" hidden><span>Saved rounds found on this browser.</span><button id="restore">Restore progress</button></div>
+<div class="grid"><div><section class="card">
+<div class="spread"><div class="flex"><span class="pill" id="phase"></span><b id="count"></b></div><span id="progress" class="meta"></span></div>
+<div class="fields"><label>Category<select id="category"></select></label><label>Timer<select id="timer"></select></label><label>Points<select id="points"><option value="1">1 · Regular</option><option value="2">2 · Double</option><option value="5">5 · Jackpot</option></select></label></div>
+<div class="over" id="tag"></div><h2 id="prompt"></h2>
+<div id="solution"><div class="over" id="ansLabel">Answer · Host only</div><div id="answer"></div></div>
+<div id="win" hidden><div class="over">★ &nbsp; First correct follower</div><div id="winner"></div></div>
+<div class="actions"><button id="step" class="primary">Start question</button><button id="reveal">Reveal answer</button><button id="skip">Skip</button></div>
+<p id="tip" class="meta"></p>
+<div id="options" class="flex"><button id="preview">Preview next</button><button id="undo">Undo point</button><button id="end">Clear board</button></div>
+<details><summary id="total">Scores</summary><div id="scores"></div></details>
+<details><summary>How to play &amp; reset</summary><p class="meta" style="margin:12px 0">Go LIVE, then connect your TikTok username. No TikOps actions are needed. Each round closes on the first matching comment from a confirmed follower or mutual. Unverified answers are ignored. Spelling, aliases and accents are checked automatically. On Feud questions any one listed answer wins. Reveal closes the round. Use Preview next to change the timer or set a one-round bonus. Keep this page open. Scores stay private and are backed up in this browser.</p><button id="danger">Reset game &amp; scores</button></details>
+</section></div>
+<aside><div class="over" id="screen">Studio preview</div><iframe id="frame" title="Your stream board" src="/studio?practice"></iframe><small id="caption">1080 × 1920 &nbsp; • &nbsp; Put your camera on top</small></aside>
+</div></div></main>
+<script>
+const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,hide=(id,b)=>$(id).hidden=!!b
+const key=location.hash.slice(1)||sessionStorage.getItem('control')
+if(location.hash){sessionStorage.setItem('control',key);history.replaceState(null,'','/host')}
+const backup='showdown-'+(key||'').slice(-8)
+let state,busy=false,demo=false,timer,first=true,lastPoll=0,oldScreen='',saved,connectWait=false
+try{saved=JSON.parse(localStorage.getItem(backup))}catch{}
+function note(v){hide('notice',!v);txt('notice',v||'')}
+function screen(data){
+ const {phase,category,points,q,seconds,until,winner,answer,answers}=data
+ const s={phase,category,points,q,seconds,until:until?until-data.now+Date.now():0,winner,answer,answers}
+ $('frame').contentWindow.postMessage(s,location.origin)
+}
+$('frame').onload=()=>{if(state&&!demo)screen(state)}
+function demoMode(){
+ demo=!demo;clearTimeout(timer);txt('practice',demo?'Exit practice':'Practice')
+ txt('screen',demo?'Practice • Private':'Studio preview')
+ if(demo){
+   const sample={phase:'playing',category:'Christmas Riddles',points:1,q:'I have needles but never sew. What am I?',seconds:15,now:Date.now(),until:Date.now()+15000,answers:[]}
+   screen(sample);timer=setTimeout(()=>screen({...sample,phase:'won',winner:'Holly ✨',answer:'A Christmas tree',answers:['A Christmas tree']}),3500)
+ }else screen(state)
+ draw(state)
+}
+function draw(s){
+ state=s;hide('locked',true);hide('app',false)
+ if(first){
+   $('channel').value=s.live.channel||s.channel?'@'+(s.live.channel||s.channel):''
+   s.categories.forEach(c=>$('category').add(new Option(c,c)))
+   for(let i of [15,20,30,45,60,90,0])$('timer').add(new Option(i?i+' sec':'Off',i))
+   first=false
+ }
+ const {phase:p,item,live:l,wins}=s,open=p==='playing',paused=p==='paused',ready=p==='ready',done=p==='done',finished=['won','time','reveal'].includes(p)
+ const connecting=l.message.startsWith('Connecting')
+ txt('message',l.message);$('message').className=l.connected?'on':''
+ txt('metrics',l.connected?l.received+' comments  ·  '+l.eligible+' from followers  ·  '+l.unknown+' unverified':'Go LIVE first, then connect here. TikOps can stay open.')
+ $('channel').disabled=l.connected||connecting||demo;txt('connect',l.connected?'Disconnect':connecting?'Cancel':'Connect LIVE')
+ $('connect').disabled=demo
+ txt('phase',({ready:'Ready',done:'Deck finished',playing:'Taking answers',paused:'Paused',won:'Winner!',time:'Time’s up',reveal:'Answer shown'})[p])
+ txt('count',open&&s.until?Math.max(0,Math.ceil((s.until-s.now)/1000))+'s':'')
+ txt('progress',s.remaining+' left  ·  '+s.used.length+' of '+s.total+' used')
+ for(const [id,value] of [['category',s.selected],['timer',s.seconds],['points',s.points]]){
+  if(document.activeElement!==$(id)||String(value)===$(id).value)$(id).value=value
+  $(id).disabled=demo||!(ready||done)
+ }
+ txt('tag',item?.category||'');txt('prompt',item?.q||'Choose another category or reset the game.')
+ hide('solution',!item);txt('answer',item?.answers.map(a=>a[0]).join('  •  ')||'')
+ txt('ansLabel',(item?.answers.length>1?'Any one answer':'Answer')+(p==='reveal'||p==='won'?'':'  ·  Host only'))
+ hide('win',!s.winner);txt('winner',s.winner+'  +'+s.points)
+ const action=ready?'start':open?'pause':paused?'resume':'go'
+ $('step').dataset.action=action;txt('step',({start:'Start question',pause:'Pause',resume:'Resume',go:'Next question →'})[action])
+ $('step').disabled=demo||(!l.connected&&!open)||done
+ hide('reveal',!['paused','time','playing'].includes(p));hide('skip',done||finished)
+ hide('preview',!finished);hide('undo',p!=='won');hide('end',ready||done)
+ for(const id of ['skip','preview','undo','end','danger','reveal','restore'])$(id).disabled=demo
+ txt('tip',demo?'Private practice only. Watch the sample winner appear in the preview. Exit practice to play.':done?'No repeats until you reset.':paused?'Reconnect if needed, then resume.':ready?'Your question stays private until you start. First correct follower wins automatically.':open?'Listening for the first correct follower. Reveal closes the round.':'Next question starts immediately. Preview next lets you change settings first.')
+ txt('total','Private scores  ·  '+wins.length+' wins')
+ const table=new Map()
+ for(const w of wins){let k=w.id||w.name;table.set(k,{name:w.name,points:(table.get(k)?.points||0)+w.points})}
+ $('scores').replaceChildren()
+ for(let row of [...table.values()].sort((a,b)=>b.points-a.points)){
+  let d=document.createElement('div'),b=document.createElement('b');b.textContent=row.points;d.append(row.name,b);$('scores').append(d)
+ }
+ if(!wins.length)txt('scores','No points awarded yet.')
+ const restore=!s.revision&&saved?.used?.length
+ hide('back',!restore)
+ if(s.revision)try{saved={used:s.used,wins:s.wins};localStorage.setItem(backup,JSON.stringify(saved))}catch{}
+ if(!demo)screen(s)
+}
+async function api(cmd,more={}){
+ if(!key||busy==='action'||(busy&&!cmd))return
+ if(busy==='poll'&&cmd){pending=[cmd,more];return}
+ busy=cmd?'action':'poll'
+ try{
+  let opts={headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)}
+  if(cmd){note('');opts.method='POST';opts.headers['Content-Type']='application/json';opts.body=JSON.stringify({cmd,round:state?.round,...more})}
+  const r=await fetch('/control',opts),s=await r.json()
+  if(!r.ok){if(r.status===403){txt('locked',s.error);clearInterval(poll)}else note(s.error);return}
+  if($('notice').textContent.startsWith('Reconnecting'))note('')
+  draw(s)
+ }catch{if(first)txt('locked','Reconnecting to the game…');else note('Reconnecting to the game… Please wait.')}
+ finally{busy=false;if(pending){const a=pending;pending=null;api(...a)}}
+}
+let pending=null
+const poll=setInterval(()=>api(),1100)
+if(!key){clearInterval(poll);txt('locked','Use the private host link from your chat to open the controls.')}else api()
+$('connect').onclick=()=>api(state.live.connected||state.live.message.startsWith('Connecting')?'disconnect':'connect',{channel:$('channel').value})
+$('step').onclick=()=>api($('step').dataset.action)
+for(let id of ['reveal','skip','end'])$(id).onclick=()=>api(id)
+$('preview').onclick=()=>api('next')
+$('undo').onclick=()=>{if(confirm('Remove this win and show the answer?'))api('undo')}
+$('restore').onclick=()=>api('restore',saved)
+$('danger').onclick=()=>{if(confirm('Clear all points and restart the deck?'))api('reset')}
+for(const id of ['category','timer','points'])$(id).onchange=()=>api('set',{category:$('category').value,seconds:+$('timer').value,points:+$('points').value})
+$('practice').onclick=demoMode
+$('copy').onclick=async()=>{let link=location.origin+'/studio';try{await navigator.clipboard.writeText(link);txt('copy','Copied!');setTimeout(()=>txt('copy','Copy Studio link'),1600)}catch{prompt('Copy this Studio link',link)}}
+</script></body></html>
