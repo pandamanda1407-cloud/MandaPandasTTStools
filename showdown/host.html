@@ -13,6 +13,8 @@ details{margin-top:14px;border-top:1px solid #ffffff21;padding-top:15px}summary{
 #danger{border-color:#935752;color:#ffb6a1}.note{background:#54252c;color:#fff0d7}#count{font-variant-numeric:tabular-nums}#tip{margin-top:9px}#options button{font-size:14px;padding:8px 11px}#options{margin-top:10px}#practice{font-size:14px}#locked{margin:10vh auto;max-width:480px}a{color:#ffda88}
 [hidden]{display:none!important}
 @media(max-width:760px){main{padding:13px}.grid{display:block}aside{max-width:265px;margin:20px auto}.card{padding:16px}.fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/3}#channel{width:52%}header button{font-size:14px}#connection{padding:14px}.actions button{flex:auto}}
+#leaders{border-color:#d5ae61;color:#ffe2a0}
+#leaders[aria-pressed="true"]{background:#ffe09a;color:#132e23}
 </style></head><body><main>
 <div id="locked" class="card">Opening your private controls…</div>
 <div id="app" hidden>
@@ -30,7 +32,7 @@ details{margin-top:14px;border-top:1px solid #ffffff21;padding-top:15px}summary{
 <p id="tip" class="meta"></p>
 <div id="options" class="flex"><button id="preview">Preview next</button><button id="undo">Undo point</button><button id="end">Clear board</button></div>
 <details><summary id="total">Scores</summary><div id="scores"></div></details>
-<details><summary>How to play &amp; reset</summary><p class="meta" style="margin:12px 0">Go LIVE, then connect your TikTok username. No TikOps actions are needed. Each round closes on the first matching comment from a confirmed follower or mutual. Unverified answers are ignored. Spelling, aliases and accents are checked automatically. On Feud questions any one listed answer wins. Reveal closes the round. Use Preview next to change the timer or set a one-round bonus. Keep this page open. Scores stay private and are backed up in this browser.</p><button id="danger">Reset game &amp; scores</button></details>
+<details><summary>How to play &amp; reset</summary><p class="meta" style="margin:12px 0">Go LIVE, then connect your TikTok username. No TikOps actions are needed. Each round closes on the first matching comment from a confirmed follower or mutual. Unverified answers are ignored. Spelling, aliases and accents are checked automatically. On Feud questions any one listed answer wins. Reveal closes the round. Use Preview next to change the timer or set a one-round bonus. Keep this page open. Use Show Top 5 to put the five highest scores on stream. Hide Top 5 removes them without clearing points. The full score list stays private and is backed up in this browser.</p><button id="danger">Reset game &amp; scores</button></details>
 </section></div>
 <aside><div class="over" id="screen">Studio preview</div><iframe id="frame" title="Your stream board" src="/studio?practice"></iframe><small id="caption">1080 × 1920 &nbsp; • &nbsp; Put your camera on top</small></aside>
 </div></div></main>
@@ -42,9 +44,24 @@ const backup='showdown-'+(key||'').slice(-8)
 let state,busy=false,demo=false,timer,first=true,lastPoll=0,oldScreen='',saved,connectWait=false
 try{saved=JSON.parse(localStorage.getItem(backup))}catch{}
 function note(v){hide('notice',!v);txt('notice',v||'')}
+const leaderboard=document.createElement('button')
+leaderboard.id='leaders'
+$('copy').before(leaderboard)
+let mockTop=true,example
+function updateButton(){
+ const visible=demo?mockTop:Array.isArray(state.top5)
+ leaderboard.setAttribute('aria-pressed',String(visible))
+ leaderboard.textContent=(visible?'Hide':'Show')+' Top 5'+(demo?' in preview':'')
+}
+leaderboard.onclick=()=>{
+ if(demo){mockTop=!mockTop;updateButton();screen(example)}
+ else api('leaderboard',{visible:!Array.isArray(state.top5)})
+}
 function screen(data){
+ if(demo)example=data
  const {phase,category,points,q,seconds,until,winner,answer,answers}=data
  const s={phase,category,points,q,seconds,until:until?until-data.now+Date.now():0,winner,answer,answers}
+ s.top5=demo?(mockTop?[{name:'Holly ✨',points:9},{name:'Snowball',points:7},{name:'Ginger',points:5},{name:'Spruce',points:4},{name:'Cookie',points:2}]:undefined):data.top5
  $('frame').contentWindow.postMessage(s,location.origin)
 }
 $('frame').onload=()=>{if(state&&!demo)screen(state)}
@@ -59,6 +76,7 @@ function demoMode(){
 }
 function draw(s){
  state=s;hide('locked',true);hide('app',false)
+ updateButton()
  if(first){
    $('channel').value=s.live.channel||s.channel?'@'+(s.live.channel||s.channel):''
    s.categories.forEach(c=>$('category').add(new Option(c,c)))
@@ -89,7 +107,7 @@ function draw(s){
  hide('preview',!finished);hide('undo',p!=='won');hide('end',ready||done)
  for(const id of ['skip','preview','undo','end','danger','reveal','restore'])$(id).disabled=demo
  txt('tip',demo?'Private practice only. Watch the sample winner appear in the preview. Exit practice to play.':done?'No repeats until you reset.':paused?'Reconnect if needed, then resume.':ready?'Your question stays private until you start. First correct follower wins automatically.':open?'Listening for the first correct follower. Reveal closes the round.':'Next question starts immediately. Preview next lets you change settings first.')
- txt('total','Private scores  ·  '+wins.length+' wins')
+ txt('total','All scores  ·  '+wins.length+' wins')
  const table=new Map()
  for(const w of wins){let k=w.id||w.name;table.set(k,{name:w.name,points:(table.get(k)?.points||0)+w.points})}
  $('scores').replaceChildren()

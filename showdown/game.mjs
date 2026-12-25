@@ -6,6 +6,15 @@ export function match(item,input){
  return s?item.answers.find(a=>a.some(x=>norm(x)===s))?.[0]:null
 }
 export function createGame(deck,publish=()=>{}){
+ let showTop=false
+ function leaders(){
+   const totals=new Map()
+   for(const {name,id,points} of wins){
+     const k=id||name
+     totals.set(k,{name,points:(totals.get(k)?.points||0)+points})
+   }
+   return [...totals.values()].sort((a,b)=>b.points-a.points).slice(0,5)
+ }
  const categories=['All categories',...new Set(deck.map(i=>i.category))]
  const available=(c=category)=>deck.map((_,i)=>i).filter(i=>!used.has(i)&&(c===categories[0]||deck[i].category===c))
  let used=new Set(),category=categories[0],seconds=30,points=1,idx=0,phase='ready',until=0,left=0,start=0,winner=null,wins=[],round=randomUUID(),sample=false,revision=0
@@ -44,7 +53,11 @@ export function createGame(deck,publish=()=>{}){
    expire()
    if(data.round!==round)throw Error('Round changed. Try again.')
    const {cmd}=data
+   if(cmd==='leaderboard'&&typeof data.visible==='boolean'){
+     showTop=data.visible;publish();return
+   }
    if(cmd==='reset'){
+     showTop=false
      used.clear();wins=[];category=categories[0];seconds=30;points=1;sample=false;pick(0)
    }else if(cmd==='restore'&&revision===0){
      if(!Array.isArray(data.used)||!Array.isArray(data.wins))throw Error('Invalid game')
@@ -72,6 +85,7 @@ export function createGame(deck,publish=()=>{}){
    const item=deck[idx],hidden=['ready','done'].includes(phase),revealed=['reveal','won'].includes(phase)
    let out={revision,round,phase,until,left,seconds,points,now:Date.now(),category:hidden?'':item.category,q:hidden?'':item.q,
      answers:revealed?item.answers.map(a=>a[0]):[],winner:winner?.name||'',answer:winner?.answer||''}
+   if(showTop)out.top5=leaders()
    if(host)Object.assign(out,{item,selected:category,categories,remaining:available().length,used:[...used],wins,total:deck.length})
    return out
  }

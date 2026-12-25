@@ -5,11 +5,8 @@ main{position:relative;margin:auto;width:min(100vw,56.25vh);height:100vh;display
 #board{position:absolute;top:38%;left:3.6%;width:92.8%;height:35.8%;isolation:isolate;filter:drop-shadow(0 1cqw 1.3cqw #210000ed)}
 .rim,#badge{background:linear-gradient(155deg,#7c3301,#f5ae38 8%,#fff3ad 17%,#904406 26%,#ffc751 48%,#ffec98 56%,#924005 77%,#ffcc6f 96%,#da7b16);border:.19cqw solid #fff3ad;box-shadow:inset 0 0 0 .36cqw #9d4b08,inset 0 0 0 .55cqw #ffec8e,inset 0 0 1.6cqw 1.1cqw #863600}
 #frame{position:absolute;inset:0 0 24%;border-radius:6cqw;z-index:2}
-#panel,#foot:before{background:radial-gradient(ellipse farthest-corner at 49% 55%,#0a4733,#002b20 60%,#001d15 95%);box-shadow:inset 0 0 2cqw #000c,0 0 0 .3cqw #ffdc6a,0 0 0 .55cqw #9b4f0c}
+#panel{background:radial-gradient(ellipse farthest-corner at 49% 55%,#0a4733,#002b20 60%,#001d15 95%);box-shadow:inset 0 0 2cqw #000c,0 0 0 .3cqw #ffdc6a,0 0 0 .55cqw #9b4f0c}
 #panel{position:absolute;inset:3.75cqw;border-radius:3cqw;text-align:center}
-#foot{position:absolute;inset:56% 0 0;border-radius:0 0 5cqw 5cqw}
-#foot:before{content:"";position:absolute;inset:1.15cqw;border-radius:0 0 4cqw 4cqw}
-#rule{position:absolute;bottom:2.35cqw;left:4%;width:92%;height:5.5cqw;font:italic bold 3.55cqw Georgia,serif;color:#fff7de;text-shadow:0 .2cqw .25cqw #000}
 #badge{position:absolute;left:50%;top:76%;transform:translate(-50%,-50%);width:15.8cqw;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;z-index:3;box-shadow:0 .4cqw .8cqw #130900, inset 0 0 .65cqw .45cqw #ad4c04}
 #count{background:radial-gradient(circle at 40% 40%,#c82329,#800007 65%,#410000);width:87%;height:87%;display:grid;place-items:center;border-radius:50%;font:bold 7.4cqw Georgia,serif;text-shadow:0 .25cqw .3cqw #450000;box-shadow:0 0 0 .2cqw #ffeca6,inset 0 0 .9cqw #520000;font-variant-numeric:tabular-nums}
 #badge:before,#badge:after{content:"";position:absolute;top:64%;right:110%;width:12cqw;height:1.6cqw;border-radius:100%;border-top:.38cqw solid #efba57;transform:rotate(8deg)}#badge:after{left:110%;transform:rotate(-8deg)}
@@ -26,12 +23,40 @@ main{position:relative;margin:auto;width:min(100vw,56.25vh);height:100vh;display
 #snow{position:absolute;inset:0;overflow:hidden}i{position:absolute;top:-1%;border-radius:50%;background:#fffde1;animation:drift 14s linear infinite}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(7cqw,186cqw)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#leaders{position:absolute;top:71.1%;left:5%;width:90%;border-radius:3cqw;border:.3cqw solid #ffd679;box-shadow:0 0 0 .31cqw #753804,0 0 0 .5cqw #efab3e,0 .8cqw 1.6cqw #250002b0,inset 0 0 1.5cqw #0008;background:linear-gradient(110deg,#00271c,#0c4936 45%,#00261d);padding:1cqw 3.25cqw 1.6cqw;animation:flip .24s ease-out}
+#leaders h2{display:flex;align-items:center;justify-content:center;gap:2cqw;color:#ffda82;margin:0 0 .5cqw;font:700 3.65cqw/5.25cqw Georgia,serif;text-transform:uppercase;letter-spacing:.27cqw;text-shadow:0 .24cqw .25cqw #0008}
+#leaders h2:before,#leaders h2:after{content:"";height:.17cqw;width:11cqw;background:linear-gradient(90deg,transparent,#ebc05d)}
+#leaders h2:after{transform:rotate(180deg)}
+#rows div{display:grid;grid-template-columns:5cqw 1fr auto;align-items:center;gap:1.6cqw;font-size:4cqw;line-height:5.45cqw;height:5.45cqw;font-weight:700;border-top:1px solid #ffde932b}
+#rows div:first-child{color:#ffe498}
+#rows span{font:bold 3.65cqw Georgia,serif;text-align:center;color:#edbe67}
+#rows bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#rows strong{font-variant-numeric:tabular-nums;font-size:3.7cqw;color:#ffe09a}
+#rows:empty:after{content:"First point takes the lead!";display:block;text-align:center;font:italic 3.7cqw/6cqw Georgia,serif}
 </style></head>
 <body><main><div id="snow"></div><div id="board">
-<div id="foot" class="rim"><div class="fit" id="rule">Followers only • First correct answer wins</div></div>
 <div id="frame" class="rim"><div id="panel"><div id="heading">Christmas trivia</div><div class="fit" id="question">Get ready!</div><div id="sub" class="fit"></div></div></div>
 <div id="badge"><div id="count">★</div></div></div></main>
 <script>
+const leaders=document.createElement('section')
+leaders.id='leaders';leaders.hidden=true
+leaders.innerHTML='<h2>★ Top 5 ★</h2><div id="rows"></div>'
+document.querySelector('main').append(leaders)
+let prevTop=''
+function showLeaders(top5){
+ const sig=JSON.stringify(top5)
+ if(sig===prevTop)return
+ prevTop=sig
+ leaders.hidden=!Array.isArray(top5)
+ const rows=document.getElementById('rows')
+ rows.replaceChildren()
+ if(leaders.hidden)return
+ top5.slice(0,5).forEach(({name,points},i)=>{
+  const row=document.createElement('div'),rank=document.createElement('span'),who=document.createElement('bdi'),amount=document.createElement('strong')
+  rank.textContent=i+1;who.textContent=name;amount.textContent=points+(points===1?' pt':' pts')
+  row.append(rank,who,amount);rows.append(row)
+ })
+}
 const $=id=>document.getElementById(id), rand=Math.random
 function lamp(x,y){
  let el=document.createElement('span');el.className='lamp';el.style.cssText='left:'+x+'%;top:'+y+'%;animation-delay:-'+(rand()*3)+'s';$('frame').append(el)
@@ -48,7 +73,7 @@ function fit(id,max){
  while(n>1.7&&(box.scrollHeight>box.clientHeight+1||box.scrollWidth>box.clientWidth+1)){n-=.22;box.style.fontSize=n*w+'px'}
 }
 function size(){
- fit('heading',3.4);fit('question',data?.phase==='won'?8.6:9.1);fit('sub',4.6);fit('rule',3.7)
+ fit('heading',3.4);fit('question',data?.phase==='won'?8.6:9.1);fit('sub',4.6)
 }
 function tick(){
  if(!data)return
@@ -66,17 +91,18 @@ function glitter(){
  }
 }
 function render(s){
+ showLeaders(s.top5)
  data=s;offset=s.now-Date.now();tick()
  const {phase:p,points,winner,category,q,answers,answer}=s
  let sig=JSON.stringify([p,points,winner,category,q,answers,answer]);if(sig===last)return;last=sig
- let h=category||'Christmas trivia',msg=q,sub='',rule='Followers only • First correct answer wins '+points+(points===1?' point':' points')
- if(p==='ready'||p==='done'){msg=p==='done'?'That’s a wrap!':'Get ready!';rule=p==='done'?'Thanks for playing!':'Follow to play • Type your answer in chat'}
- if(p==='paused'){h='Paused';rule='Hold your answers • Back in a moment'}
- if(p==='time'){h='Time’s up!';rule='Answers are closed'}
- if(p==='reveal'){h=answers.length>1?'On the board':'The answer';msg=answers.join('   •   ');rule='Get ready for the next question!'}
- if(p==='won'){h='★  Winner  ★';msg=winner;sub=answer;rule=points===1?'First correct follower • 1 point':points===2?'Double points!':'Jackpot!'}
+ let h=category||'Christmas trivia',msg=q,sub=''
+ if(p==='ready'||p==='done'){msg=p==='done'?'That’s a wrap!':'Get ready!'}
+ if(p==='paused'){h='Paused'}
+ if(p==='time'){h='Time’s up!'}
+ if(p==='reveal'){h=answers.length>1?'On the board':'The answer';msg=answers.join('   •   ')}
+ if(p==='won'){h='★  Winner  ★';msg=winner;sub=answer}
  if(p==='playing'&&points>1)h=points===2?'Double points':'Jackpot round'
- $('board').className=p;$('heading').textContent=h;$('question').textContent=msg;$('sub').textContent=sub;$('rule').textContent=rule
+ $('board').className=p;$('heading').textContent=h;$('question').textContent=msg;$('sub').textContent=sub
  size();$('question').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:280})
  if(p==='won')glitter()
 }
