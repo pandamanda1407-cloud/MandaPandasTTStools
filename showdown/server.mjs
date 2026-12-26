@@ -9,15 +9,16 @@ const secret=process.env.HOST_KEY
 if(!secret||secret.length<32)throw Error('Set HOST_KEY')
 const key=Buffer.from('Bearer '+secret)
 const assets=new Map()
+assets.set('/wheel-sound.js',[readFileSync('wheel-sound.js'),'text/javascript'])
+assets.set('/wheel.wav',[readFileSync('wheel.wav'),'audio/wav'])
 for(const [path,file,type] of [['/','stage.html','text/html'],['/studio','stage.html','text/html'],['/host','host.html','text/html'],['/velvet.webp','velvet.webp','image/webp']])
   assets.set(path,[readFileSync(file),type])
 const listeners=new Set()
 const game=createGame(deck,broadcast)
 let lastContact=Date.now(),lastConnect=0
 const live=createLive(game.incoming,()=>{
- const s=game.state()
- if(!live.status().connected&&s.phase==='playing')game.act({cmd:'pause',round:s.round})
-})
+ if(!live.status().connected)game.disconnected()
+},game.tree)
 function sendState(res){res.write('data: '+JSON.stringify(game.state())+'\n\n')}
 function broadcast(){for(let res of listeners)sendState(res)}
 setInterval(()=>game.expire(),100)
@@ -58,8 +59,9 @@ const server=createServer(async(req,res)=>{
  try{
    let data=''
    req.setEncoding('utf8')
-   for await(const chunk of req){data+=chunk;if(data.length>128000)return json({error:'Too large.'},413)}
+   for await(const chunk of req){data+=chunk;if(data.length>512000)return json({error:'Too large.'},413)}
    const d=JSON.parse(data)
+   if(d.cmd==='previewTree')return json({...hostView(),exampleSpin:game.preview(d.kind)})
    if(d.cmd==='connect'){
      if(Date.now()-lastConnect<4000)throw Error('Please wait a moment.')
      live.start(d.channel);lastConnect=Date.now()

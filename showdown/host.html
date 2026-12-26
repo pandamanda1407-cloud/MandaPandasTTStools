@@ -15,6 +15,10 @@ details{margin-top:14px;border-top:1px solid #ffffff21;padding-top:15px}summary{
 @media(max-width:760px){main{padding:13px}.grid{display:block}aside{max-width:265px;margin:20px auto}.card{padding:16px}.fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/3}#channel{width:52%}header button{font-size:14px}#connection{padding:14px}.actions button{flex:auto}}
 #leaders{border-color:#d5ae61;color:#ffe2a0}
 #leaders[aria-pressed="true"]{background:#ffe09a;color:#132e23}
+#tree{border-top:1px solid #ffffff21;margin:15px 0 6px;padding:15px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#tree .over{margin:0}#tree div:first-child{flex:1 1 215px}#tree button{font-size:14px;padding:8px 11px}#tryTree{color:#ffe4a0;border-color:#ae8b49}
+#spinInfo{display:block;overflow-wrap:anywhere;margin-top:3px}#tree.active{border-color:#e4bb68}#tree.active small{color:#ffdf99;font-weight:bold}
+@media(min-width:761px){aside{position:sticky;top:8px}}
 </style></head><body><main>
 <div id="locked" class="card">Opening your private controls…</div>
 <div id="app" hidden>
@@ -31,18 +35,27 @@ details{margin-top:14px;border-top:1px solid #ffffff21;padding-top:15px}summary{
 <div class="actions"><button id="step" class="primary">Start question</button><button id="reveal">Reveal answer</button><button id="skip">Skip</button></div>
 <p id="tip" class="meta"></p>
 <div id="options" class="flex"><button id="preview">Preview next</button><button id="undo">Undo point</button><button id="end">Clear board</button></div>
+<div id="tree">
+ <div><div class="over">★ Secret Tree</div><small id="spinInfo" role="status">Each gift spins automatically.</small></div>
+ <div class="flex"><button id="tryTree">Test wheel</button><button id="tryCoal">Test coal</button></div>
+</div>
 <details><summary id="total">Scores</summary><div id="scores"></div></details>
 <details><summary>How to play &amp; reset</summary><p class="meta" style="margin:12px 0">Go LIVE, then connect your TikTok username. No TikOps actions are needed. Each round closes on the first matching comment from a confirmed follower or mutual. Unverified answers are ignored. Spelling, aliases and accents are checked automatically. On Feud questions any one listed answer wins. Reveal closes the round. Use Preview next to change the timer or set a one-round bonus. Keep this page open. Use Show Top 5 to put the five highest scores on stream. Hide Top 5 removes them without clearing points. The full score list stays private and is backed up in this browser.</p><button id="danger">Reset game &amp; scores</button></details>
 </section></div>
 <aside><div class="over" id="screen">Studio preview</div><iframe id="frame" title="Your stream board" src="/studio?practice"></iframe><small id="caption">1080 × 1920 &nbsp; • &nbsp; Put your camera on top</small></aside>
 </div></div></main>
+<script src="/wheel-sound.js"></script>
 <script>
+const previewSound=typeof makeWheelSound==='function'?makeWheelSound():null
 const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,hide=(id,b)=>$(id).hidden=!!b
 const key=location.hash.slice(1)||sessionStorage.getItem('control')
 if(location.hash){sessionStorage.setItem('control',key);history.replaceState(null,'','/host')}
 const backup='showdown-'+(key||'').slice(-8)
+const wheelBackup=backup+'-wheel-v1'
 let state,busy=false,demo=false,timer,first=true,lastPoll=0,oldScreen='',saved,connectWait=false
-try{saved=JSON.parse(localStorage.getItem(backup))}catch{}
+let trial=null,trialLanding,trialFinish
+function readSave(){try{return JSON.parse(localStorage.getItem(wheelBackup)||localStorage.getItem(backup))}catch{return null}}
+saved=readSave()
 function note(v){hide('notice',!v);txt('notice',v||'')}
 const leaderboard=document.createElement('button')
 leaderboard.id='leaders'
@@ -61,8 +74,33 @@ function screen(data){
  if(demo)example=data
  const {phase,category,points,q,seconds,until,winner,answer,answers}=data
  const s={phase,category,points,q,seconds,until:until?until-data.now+Date.now():0,winner,answer,answers}
+ if(data.spin)s.spin={...data.spin,start:data.spin.start-data.now+Date.now()}
+ else if(trial)s.spin=trial
  s.top5=demo?(mockTop?[{name:'Holly ✨',points:9},{name:'Snowball',points:7},{name:'Ginger',points:5},{name:'Spruce',points:4},{name:'Cookie',points:2}]:undefined):data.top5
+ if(trial&&trial.landed&&Array.isArray(data.top5)){
+  const hit=trial.slots[trial.index]
+  let table=data.scores.map(({name,points})=>({name,points}))
+  if(!hit.coal&&table.length){
+   let row=table.find(row=>row.name===hit.name&&row.points===hit.points)
+   if(row){row.points--;table.push({name:trial.sender.name,points:1})}
+  }
+  s.top5=table.filter(p=>p.points>0).sort((a,b)=>b.points-a.points).slice(0,5)
+ }
  $('frame').contentWindow.postMessage(s,location.origin)
+}
+function stopTrial(){
+ previewSound?.sync(null)
+ clearTimeout(trialLanding);clearTimeout(trialFinish);trial=null
+ txt('screen',demo?'Practice • Private':'Studio preview')
+}
+function startTrial(spin){
+ stopTrial()
+ trial={...spin,start:Date.now()}
+ previewSound?.sync(trial,trial.start)
+ txt('screen','Private test • Scores unchanged')
+ trialLanding=setTimeout(()=>{trial.landed=true;draw(state)},spin.duration)
+ trialFinish=setTimeout(()=>{stopTrial();draw(state)},spin.duration+spin.settle)
+ if(innerWidth<=760)$('screen').scrollIntoView({block:'start',behavior:'smooth'})
 }
 $('frame').onload=()=>{if(state&&!demo)screen(state)}
 function demoMode(){
@@ -76,6 +114,8 @@ function demoMode(){
 }
 function draw(s){
  state=s;hide('locked',true);hide('app',false)
+ if(s.spin&&trial)stopTrial()
+ if(s.spin&&demo){clearTimeout(timer);demo=false;txt('screen','Studio preview');txt('practice','Practice')}
  updateButton()
  if(first){
    $('channel').value=s.live.channel||s.channel?'@'+(s.live.channel||s.channel):''
@@ -108,16 +148,28 @@ function draw(s){
  for(const id of ['skip','preview','undo','end','danger','reveal','restore'])$(id).disabled=demo
  txt('tip',demo?'Private practice only. Watch the sample winner appear in the preview. Exit practice to play.':done?'No repeats until you reset.':paused?'Reconnect if needed, then resume.':ready?'Your question stays private until you start. First correct follower wins automatically.':open?'Listening for the first correct follower. Reveal closes the round.':'Next question starts immediately. Preview next lets you change settings first.')
  txt('total','All scores  ·  '+wins.length+' wins')
- const table=new Map()
- for(const w of wins){let k=w.id||w.name;table.set(k,{name:w.name,points:(table.get(k)?.points||0)+w.points})}
+ const active=!!(s.spin||trial)
+ const count=s.scores.length
+ $('tree').classList.toggle('active',active)
+ $('practice').disabled=active
+ $('tryTree').disabled=$('tryCoal').disabled=demo||active||open
+ txt('spinInfo',trial?'Private test only. No points will change.':s.spin?((s.spin.landed?s.lastSpin:s.spin.sender.name+' is spinning…')+(s.queued?' · '+s.queued+' queued':'')):s.lastSpin||('Auto spin · '+count+' players · Tests are private'))
+ if(active){
+   for(const id of ['step','skip','reveal','preview','end','undo','danger','timer','points','category','restore'])$(id).disabled=true
+   if(s.spin){txt('phase','Secret Tree');txt('tip','The board will return automatically after the last spin.')}
+ }
  $('scores').replaceChildren()
- for(let row of [...table.values()].sort((a,b)=>b.points-a.points)){
+ for(let row of s.scores){
   let d=document.createElement('div'),b=document.createElement('b');b.textContent=row.points;d.append(row.name,b);$('scores').append(d)
  }
  if(!wins.length)txt('scores','No points awarded yet.')
+ if(!s.revision)saved=readSave()
  const restore=!s.revision&&saved?.used?.length
  hide('back',!restore)
- if(s.revision)try{saved={used:s.used,wins:s.wins};localStorage.setItem(backup,JSON.stringify(saved))}catch{}
+ if(s.revision)try{
+   saved={used:s.used,wins:s.wins,scores:s.scores,spinCount:s.spinCount,selected:s.selected,seconds:s.seconds,upNext:s.phase==='ready'?s.item?.q:null}
+   localStorage.setItem(wheelBackup,JSON.stringify(saved))
+ }catch{note('This browser could not save your game. Keep this tab open.')}
  if(!demo)screen(s)
 }
 async function api(cmd,more={}){
@@ -130,6 +182,7 @@ async function api(cmd,more={}){
   const r=await fetch('/control',opts),s=await r.json()
   if(!r.ok){if(r.status===403){txt('locked',s.error);clearInterval(poll)}else note(s.error);return}
   if($('notice').textContent.startsWith('Reconnecting'))note('')
+  if(s.exampleSpin&&!s.spin&&!demo)startTrial(s.exampleSpin)
   draw(s)
  }catch{if(first)txt('locked','Reconnecting to the game…');else note('Reconnecting to the game… Please wait.')}
  finally{busy=false;if(pending){const a=pending;pending=null;api(...a)}}
@@ -146,5 +199,7 @@ $('restore').onclick=()=>api('restore',saved)
 $('danger').onclick=()=>{if(confirm('Clear all points and restart the deck?'))api('reset')}
 for(const id of ['category','timer','points'])$(id).onchange=()=>api('set',{category:$('category').value,seconds:+$('timer').value,points:+$('points').value})
 $('practice').onclick=demoMode
+$('tryTree').onclick=()=>{previewSound?.enable();api('previewTree',{kind:'player'})}
+$('tryCoal').onclick=()=>{previewSound?.enable();api('previewTree',{kind:'coal'})}
 $('copy').onclick=async()=>{let link=location.origin+'/studio';try{await navigator.clipboard.writeText(link);txt('copy','Copied!');setTimeout(()=>txt('copy','Copy Studio link'),1600)}catch{prompt('Copy this Studio link',link)}}
 </script></body></html>

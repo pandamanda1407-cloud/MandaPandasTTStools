@@ -1,11 +1,12 @@
-// Read-only TikTok LIVE chat. Never store chat or viewer credentials.
-export function createLive(onEligible, onChange) {
+// Read-only TikTok LIVE chat and Secret Tree gifts. No viewer credentials.
+export function createLive(onEligible, onChange, onTree = () => {}) {
   const initial = () => ({
     channel: '', connected: false, message: 'Waiting for LIVE',
     received: 0, eligible: 0, unknown: 0
   });
   let state = initial(), client, generation = 0, watchdog, refresh;
   const seen = new Set();
+  const seenGifts = new Set();
   const status = () => ({ ...state });
   function change(message, connected = false) {
     clearTimeout(refresh);
@@ -59,6 +60,42 @@ export function createLive(onEligible, onChange) {
     state.eligible++;
     onEligible({name, handle, id, comment, at: Math.min(at, now)});
   }
+  const ref = value => value && value !== '0' ? String(value) : '';
+  function gift(e) {
+    const details = e?.gift || e?.giftDetails || e?.extendedGiftInfo;
+    const giftId = ref(e?.giftId) || ref(details?.id);
+    const label = details?.name || details?.giftName || e?.giftName;
+    if (giftId !== '13022' && !/^secret\s+tree$/i.test(clean(label, 64))) return;
+    const recipient = clean(e.toUser?.displayId || e.toUser?.uniqueId, 64);
+    if (recipient && recipient.toLowerCase().replace(/^@/, '') !== state.channel) return;
+    const id = ref(e.user?.id) || ref(e.user?.userId);
+    const handle = clean(e.user?.displayId || e.user?.uniqueId, 64);
+    const name = clean(e.user?.nickname, 64) || handle;
+    if (!id || !name) return;
+    const common = e.common ?? e.event;
+    const now = Date.now(), stamp = Number(common?.createTime || e.createTime || now);
+    const at = stamp < 1e11 ? stamp * 1000 : stamp;
+    if (!Number.isSafeInteger(at) || (at && (at < now - 120000 || at > now + 10000))) return;
+    const type = details?.type ?? details?.giftType ?? e.giftType;
+    const group = ref(e.groupId);
+    // Type 1 events are cumulative. Only the final event has the complete count.
+    const streak = Number(type) === 1 || (type == null && group);
+    if (streak && Number(e.repeatEnd) !== 1) return;
+    const count = Number(e.repeatCount ?? 1) === 0 ? 1 : Number(e.repeatCount ?? 1);
+    if (!Number.isSafeInteger(count) || count < 1) return;
+    // A final event may be delivered twice with different message IDs.
+    const message = ref(common?.msgId) || ref(e.msgId);
+    const keys = [
+      ['group', streak && group], ['order', ref(e.orderId)],
+      ['msg', message], ['log', !message && !ref(e.orderId) && ref(e.logId)]
+    ].filter(([, value]) => value).map(([kind, value]) => id + '/' + kind + '/' + value);
+    if (!keys.length || keys.some(k => seenGifts.has(k))) return;
+    for (const k of keys) {
+      seenGifts.add(k);
+      if (seenGifts.size > 10000) seenGifts.delete(seenGifts.values().next().value);
+    }
+    onTree({name, handle, id, count, eventId: keys[0], at: Math.min(at || now, now)});
+  }
   async function connect(token) {
     const active = () => generation === token;
     function fail(message) {
@@ -74,6 +111,7 @@ export function createLive(onEligible, onChange) {
         processInitialData: false, enableExtendedGiftInfo: false
       });
       c.on('chat', e => { if (active() && state.connected) receive(e); });
+      c.on('gift', e => { if (active() && state.connected) gift(e); });
       c.on('error', () => {}); // connect rejects on startup, disconnected signals socket closure.
       c.on('streamEnd', () => fail('LIVE ended.'));
       c.on('disconnected', () => fail('Chat disconnected.'));

@@ -33,11 +33,67 @@ main{position:relative;margin:auto;width:min(100vw,56.25vh);height:100vh;display
 #rows bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #rows strong{font-variant-numeric:tabular-nums;font-size:3.7cqw;color:#ffe09a}
 #rows:empty:after{content:"First point takes the lead!";display:block;text-align:center;font:italic 3.7cqw/6cqw Georgia,serif}
+#board[data-tree] :is(#heading,#question,#sub){visibility:hidden}
+#board[data-tree] .lamp{animation-duration:1.35s}
+#tree{position:absolute;inset:0;color:#fff6da;overflow:hidden;border-radius:inherit;background:radial-gradient(ellipse at center,#135d45,#003225 65%,#001d15);animation:flip .25s ease-out}
+#tree h2{position:absolute;inset:0 0 auto;height:14%;display:flex;align-items:center;justify-content:center;gap:1.8cqw;color:#ffdc84;font:700 3.65cqw Georgia,serif;letter-spacing:.36cqw;text-transform:uppercase;text-shadow:0 .2cqw .3cqw #0009;margin:0}
+#tree h2 svg{height:3.75cqw;width:3.75cqw}
+#tree h2:before,#tree h2:after{content:"";width:12cqw;height:.18cqw;background:linear-gradient(90deg,transparent,#ffc964)}
+#tree h2:after{transform:rotate(180deg)}
+#treeSender,#treeResult{position:absolute;left:2%;width:96%;display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:1.45cqw;height:13%;font-weight:800;line-height:1.06;text-shadow:0 .28cqw .34cqw #0009}
+#treeSender{top:13.5%;font-size:4.75cqw}
+#treeResult{top:73%;height:14.2%;font-size:4.05cqw}
+#treeSender bdi,#treeResult bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#treeSender span,#treeResult span{flex:none;padding:.45cqw 1.4cqw;border:.14cqw solid #ebc163a8;border-radius:4cqw;font-size:3.15cqw;color:#ffe5a0;background:#001c16a8;font-variant-numeric:tabular-nums}
+#tree .gain span{color:#002d1e;background:linear-gradient(#fff1b6,#fabb52);text-shadow:none}
+#tree .loss span{color:#ffede3;background:linear-gradient(#ae262b,#66161e)}
+#track{position:absolute;inset:31% 0 27%;overflow:hidden;background:#00150e;box-shadow:inset 0 .5cqw 1cqw #000b,0 0 0 .15cqw #ffc9567d}
+#track:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#00160f99,transparent 11%,transparent 89%,#00160f99)}
+#needle{position:absolute;left:50%;transform:translateX(-50%);top:27.1%;width:5.3cqw;height:3.85cqw;z-index:1;filter:drop-shadow(0 .32cqw .25cqw #280500b0)}
+#needle:before,#needle:after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(90deg,#f3a128,#fff4ad 50%,#ffcd4e 50%,#bc6503)}
+#needle:after{inset:16% 26% 32%;background:#a4171f}
+.ticket{position:absolute;top:0;left:50%;width:27.65cqw;height:100%;padding:.85cqw .52cqw;will-change:transform}
+.ticket section{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.65cqw;border:.22cqw solid #ecc365;border-radius:1.65cqw;background:linear-gradient(156deg,#b72f36,#71101b 70%,#90141c);box-shadow:inset 0 0 0 .26cqw #560e15,inset 0 0 0 .4cqw #ffcb7159,inset 0 .6cqw 1.8cqw #ffbb7826,0 .25cqw .5cqw #0008;overflow:hidden;text-shadow:0 .25cqw .28cqw #0008}
+.ticket bdi{max-width:94%;font-weight:800;line-height:1.08;overflow:hidden;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ticket span{color:#ffdf91;font-weight:700;font-size:3.23cqw;line-height:1.1;font-variant-numeric:tabular-nums}
+.ticket svg,.coal bdi{display:none}
+.coal svg{display:block;width:11.2cqw;height:7.4cqw}
+.coal section{background:radial-gradient(#505a63,#17202a 76%);border-color:#cfc6ab}
+.coal span{font:700 2.85cqw Georgia,serif;letter-spacing:.37cqw;color:#ffedc8}
+.settled .ticket:not(.picked){opacity:.55}
+.picked section{border-color:#fff9c1;box-shadow:inset 0 0 0 .28cqw #ffce62,inset 0 0 1.9cqw .4cqw #ffbd3c77,0 0 1cqw #ffb624}
 </style></head>
-<body><main><div id="snow"></div><div id="board">
-<div id="frame" class="rim"><div id="panel"><div id="heading">Christmas trivia</div><div class="fit" id="question">Get ready!</div><div id="sub" class="fit"></div></div></div>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="evergreen" viewBox="0 0 40 44"><path fill="#ffd67e" d="M20 0 7 17h6L3 29h7L0 39h17v5h6v-5h17L30 29h7L27 17h6Z"/></symbol>
+<symbol id="coalArt" viewBox="0 0 112 76">
+<ellipse cx="54" cy="68" rx="49" ry="6" fill="#0008"/>
+<path d="M21 45 17 25 33 7 58 3 79 17 86 42 66 59 40 56Z" fill="#080c15" stroke="#110f17" stroke-width="2"/>
+<path d="M17 25 33 7 58 3 45 17Z" fill="#b6b7c2"/><path d="M45 17 58 3 79 17 63 26Z" fill="#525d6e"/>
+<path d="M17 25 45 17 35 42 21 45Z" fill="#353f50"/><path d="M45 17 63 26 52 45 35 42Z" fill="#121926"/>
+<path d="M63 26 79 17 86 42 74 47Z" fill="#252e3d"/><path d="M0 53 16 35 37 33 55 53 42 70 13 68Z" fill="#070a0d"/>
+<path d="M0 53 16 35 37 33 24 46Z" fill="#8e99aa"/><path d="M24 46 37 33 55 53 35 55Z" fill="#414957"/>
+<path d="M0 53 24 46 13 68Z" fill="#242c38"/><path d="M24 46 35 55 42 70 13 68Z" fill="#151c27"/>
+<path d="M42 65 51 43 77 28 97 33 111 52 97 68 65 73Z" fill="#090e17"/>
+<path d="M51 43 77 28 97 33 73 42Z" fill="#a5afbe"/><path d="M73 42 97 33 111 52 87 55Z" fill="#404b5f"/>
+<path d="M51 43 73 42 65 73 42 65Z" fill="#343c4b"/><path d="M73 42 87 55 65 73Z" fill="#191d28"/>
+<path d="m14 8 1 6 6 1-6 2-1 6-2-6-6-2 6-1ZM94 1l2 8 8 2-8 2-2 8-2-8-8-2 8-2Z" fill="#ffde8e"/>
+</symbol></defs></svg>
+<template id="ticket"><div class="ticket"><section><svg aria-hidden="true"><use href="#coalArt"/></svg><bdi></bdi><span></span></section></div></template>
+<main><div id="snow"></div><div id="board">
+<div id="frame" class="rim"><div id="panel"><div id="heading">Christmas trivia</div><div class="fit" id="question">Get ready!</div><div id="sub" class="fit"></div>
+<div id="tree" hidden>
+ <h2><svg aria-hidden="true"><use href="#evergreen"/></svg>Secret Tree<svg aria-hidden="true"><use href="#evergreen"/></svg></h2>
+ <div id="treeSender"></div>
+ <div id="track" aria-hidden="true"></div><div id="needle"></div>
+ <div id="treeResult" aria-live="polite"></div>
+</div>
+</div></div>
 <div id="badge"><div id="count">★</div></div></div></main>
+<script src="/wheel-sound.js"></script>
 <script>
+const wheelSound=window===parent && typeof makeWheelSound==='function'?makeWheelSound():null
+if(wheelSound)for(const event of ['pointerdown','keydown'])addEventListener(event,wheelSound.enable)
 const leaders=document.createElement('section')
 leaders.id='leaders';leaders.hidden=true
 leaders.innerHTML='<h2>★ Top 5 ★</h2><div id="rows"></div>'
@@ -67,19 +123,100 @@ for(let i=0;i<46;i++){
  let el=document.createElement('i'),size=.14+rand()*.42;el.style.cssText='width:'+size+'cqw;height:'+size+'cqw;left:'+rand()*100+'%;opacity:'+(.18+rand()*.42)+';animation-duration:'+(14+rand()*14)+'s;animation-delay:-'+rand()*30+'s';$('snow').append(el)
 }
 let data,offset=0,last=''
+// Five reusable cards move along a circular strip. Only off-screen cards are relabelled.
+const cards=Array.from({length:5},()=>{
+ const el=$('ticket').content.firstElementChild.cloneNode(true)
+ $('track').append(el)
+ return {el,name:el.querySelector('bdi'),score:el.querySelector('span')}
+})
+const mod=(n,len)=>(n%len+len)%len, pts=n=>n+(n===1?' pt':' pts')
+let reel=null
+function wheelLine(id,text,detail,kind=''){
+ const line=$(id),name=document.createElement('bdi')
+ name.textContent=text;line.replaceChildren(name);line.className=kind
+ if(detail){const chip=document.createElement('span');chip.textContent=detail;line.append(chip)}
+ fitWheelLine(id)
+}
+function fitWheelLine(id){
+ const line=$(id),name=line.firstElementChild
+ if(!name||!line.clientWidth)return
+ name.style.fontSize=''
+ if(name.scrollWidth>name.clientWidth)name.style.fontSize=Math.max(2.75,(id==='treeSender'?4.75:4.05)*name.clientWidth/name.scrollWidth*.98)+'cqw'
+}
+function placeCards(run,position,landed){
+ const {slots,index}=run.spin,center=Math.round(position)
+ for(let i=center-2;i<=center+2;i++){
+   const card=cards[mod(i,5)],slotIndex=mod(i,slots.length),slot=slots[slotIndex]
+   card.el.style.transform='translate3d('+((i-position)*100-50)+'%,0,0)'
+   if(card.slot===slot&&!landed)continue
+   card.slot=slot
+   card.el.className='ticket'+(slot.coal?' coal':'')+(landed&&i===index?' picked':'')
+   const name=slot.name||'',n=Array.from(name).length
+   card.name.textContent=name
+   card.name.style.fontSize=(n<=8?4.15:n<=13?3.7:n<=20?3.25:2.7)+'cqw'
+   const change=landed&&run.transfer?(slot.self?1:slotIndex===index?-1:0):0
+   card.score.textContent=slot.coal?'COAL':pts(Math.max(0,slot.points+change))
+ }
+}
+function finishTree(run){
+ if(run.done)return
+ run.done=true;cancelAnimationFrame(run.frame)
+ const {sender,slots,index}=run.spin,target=slots[index]
+ placeCards(run,index,true)
+ $('track').classList.add('settled')
+ if(run.transfer){
+   wheelLine('treeSender',sender.name,'+1  ·  '+pts(sender.points+1),'gain')
+   wheelLine('treeResult',target.name,'−1  ·  '+pts(Math.max(0,target.points-1)),'loss')
+ }else wheelLine('treeResult',target.coal?'Coal! No point gained':'Your own box! No change')
+ run.badge=run.transfer?'+1':'+0';tick()
+}
+function moveTree(run){
+ if(reel!==run||run.done)return
+ const {slots,index,duration}=run.spin,t=Math.max(0,(performance.now()-run.origin)/duration)
+ if(t>=1){finishTree(run);return}
+ // Cruise at first, then ease smoothly to an exact stop on the authoritative target.
+ const remaining=t<.25?1-2*t:.5*Math.pow((1-t)/.75,3)
+ const distance=Math.max(20,slots.length+2)
+ placeCards(run,index-distance*(run.reduced?1:remaining),false)
+ if(!run.reduced)run.frame=requestAnimationFrame(()=>moveTree(run))
+ else run.frameTimer=setTimeout(()=>finishTree(run),duration*(1-t)+1)
+}
+function syncTree(spin,now){
+ if(spin?.slots?.[spin.index]&&reel?.spin.id===spin.id){
+   if(spin.landed||now-spin.start>=spin.duration)finishTree(reel)
+   return
+ }
+ if(reel){
+   cancelAnimationFrame(reel.frame);clearTimeout(reel.frameTimer)
+   reel=null
+   for(const card of cards)card.slot=null
+   $('board').removeAttribute('data-tree');$('tree').hidden=true
+ }
+ if(!spin?.slots?.[spin.index])return
+ const target=spin.slots[spin.index]
+ reel={spin,origin:performance.now()-(now-spin.start),transfer:!target.coal&&!target.self,
+       badge:'★',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}
+ $('tree').hidden=false;$('board').setAttribute('data-tree','')
+ $('track').classList.remove('settled')
+ wheelLine('treeSender',spin.sender.name,pts(spin.sender.points))
+ wheelLine('treeResult','Who will lose a point?')
+ if(spin.landed)finishTree(reel)
+ else moveTree(reel)
+}
 function fit(id,max){
  const box=$(id),w=$('board').offsetWidth/.928/100
  let n=max;box.style.fontSize=n*w+'px'
  while(n>1.7&&(box.scrollHeight>box.clientHeight+1||box.scrollWidth>box.clientWidth+1)){n-=.22;box.style.fontSize=n*w+'px'}
 }
 function size(){
+ if(reel){fitWheelLine('treeSender');fitWheelLine('treeResult')}
  fit('heading',3.4);fit('question',data?.phase==='won'?8.6:9.1);fit('sub',4.6)
 }
 function tick(){
  if(!data)return
  const {phase:p,until,left,seconds,points}=data
  const t=p==='paused'?left:until-Date.now()-offset
- const value=p==='won'?'+'+points:p==='playing'?(seconds?Math.max(0,Math.ceil(t/1000)):'∞'):p==='paused'?'Ⅱ':p==='time'?'0':'★'
+ const value=reel?reel.badge:p==='won'?'+'+points:p==='playing'?(seconds?Math.max(0,Math.ceil(t/1000)):'∞'):p==='paused'?'Ⅱ':p==='time'?'0':'★'
  if($('count').textContent!==String(value))$('count').textContent=value
 }
 function glitter(){
@@ -91,8 +228,9 @@ function glitter(){
  }
 }
 function render(s){
+ wheelSound?.sync(s.spin,s.now)
  showLeaders(s.top5)
- data=s;offset=s.now-Date.now();tick()
+ data=s;offset=s.now-Date.now();syncTree(s.spin,s.now);tick()
  const {phase:p,points,winner,category,q,answers,answer}=s
  let sig=JSON.stringify([p,points,winner,category,q,answers,answer]);if(sig===last)return;last=sig
  let h=category||'Christmas trivia',msg=q,sub=''
