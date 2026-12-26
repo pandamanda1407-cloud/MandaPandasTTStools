@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Black Cat Rain</title>
+<style>
+html,body,canvas{width:100%;height:100%;margin:0;overflow:hidden;background:transparent;pointer-events:none}
+canvas{object-fit:contain;display:block}
+</style>
+</head>
+<body>
+<canvas width="1080" height="1920" aria-label="Black cats raining down for five seconds"></canvas>
+<script>
+(()=>{
+// Black cat rain. Each pose is animated in its own local coordinate system.
+'use strict';
+const tau = Math.PI * 2, sin = Math.sin, cos = Math.cos;
+const clamp = x => Math.max(0,Math.min(1,x));
+const ink = '#080712', rim = '#c6bee9';
+const W=1080,H=1920;
+function paintKitten(g, style, phase) {
+  const stride=sin(phase), spring=cos(phase), kick=sin(phase+.95);
+  const bodyType=[0,1,2,3,0,2][style];
+  const face=[0,1,2,3,4,5][style];
+  let border=false;
+  g.lineCap=g.lineJoin='round';
+  const fill=(p,c,line=null,w=1)=>{
+    if (c) {g.fillStyle=c;g.fill(p)}
+    if (line) {g.strokeStyle=line; g.lineWidth=w;g.stroke(p)}
+  };
+  function path(d,c,l,w){fill(new Path2D(d),c,l,w)}
+  function line(d,c,w){path(d,null,c,w)}
+  function oval(x,y,rx,ry,color,rot=0,st=null,sw=1){
+    const p=new Path2D(); p.ellipse(x,y,rx,ry,rot,0,tau);fill(p,color,st,sw)
+  }
+  const gradient=(grad,colors)=>{colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));return grad};
+  const radial=(x,y,r,...c)=>gradient(g.createRadialGradient(x,y,0,x,y,r),c);
+  const linear=(y0,y1,...c)=>gradient(g.createLinearGradient(0,y0,0,y1),c);
+  function at(x,y,a,fn){
+    g.save();g.translate(x,y);g.rotate(a);fn();g.restore()
+  }
+  function pair(fn){
+    for(const side of [-1,1]){g.save();g.scale(side,1);fn(side);g.restore()}
+  }
+  const outline=()=>border?rim:ink, weight=()=>border?7:3.6;
+  const headPath='M-49 -9 C-50 -23 -48 -49 -43 -52 Q-39 -56 -20 -37 Q-14 -39 -7 -39 L-12 -44 Q-4 -44 2 -40 Q9 -45 15 -43 L11 -39 L21 -37 Q38 -55 43 -52 C48 -50 50 -24 49 -10 C53 -1 55 9 52 15 L55 17 Q53 21 48 22 L50 24 C43 35 24 41 0 41 C-24 41 -43 35 -50 24 L-48 22 Q-53 21 -55 17 L-52 15 C-55 7 -53 -3 -49 -9 Z';
+  function eye(side){
+    const gold=face===0||face===5;
+    const smile=face===2 || (face===1 && side>0) || face===4 && side<0;
+    const blinkTime=phase/tau;
+    const blink=clamp(1-Math.abs(blinkTime-(face===0?.71:.39))/.064);
+    const x=22.2;
+    if (smile||blink>.73){
+      const wink=smile&&face!==2;
+      const e=wink?'M12 10 Q20 1 30 0 M12 10 Q21 6 30 11':'M11 10 C14 -2 27 -3 31 10';
+      line(e,'#090812',8.5);line(e,wink?'#ffdf91':'#ffdc85',4.7);return;
+    }
+    at(x,4.7,0,()=>{
+      g.scale(.95,.95-blink*.9);
+      oval(0,0,14.3,16.1,ink);
+      oval(0,0,12.7,14.5,gold?linear(-14,14,'#d77a13','#ffcc42','#fff485'):linear(-14,14,'#279583','#7ae9ae','#d3ff87'));
+      oval(-side*1.1,-1.4,9.6,12,linear(-14,12,'#151022','#060510','#242138'));
+      oval(-side*4.2,-6.7,4,4.1,'#fff');
+      oval(side*3.6,3.6,1.85,2,'#fafaff');
+      line('M-5.2 11 Q-2 12.9 1.3 12.3','#fff8d0',1.6);
+    });
+  }
+  function head(x,y,a){
+    at(x,y,a,()=>{
+      path(headPath,border?rim:radial(-13,-26,72,'#39394d','#212132','#10101e','#171324'),outline(),weight());
+      if(border)return;
+      pair(s=>{
+        const twitch=s*stride;
+        path('M25 -31 Q34 -42 41 -44 Q45 -35 44 -16 Q36 -27 25 -31',linear(-44,-18,'#ffa3aa','#ef738f','#b14272'),ink,2.4);
+        path('M28 -32 L37 -32 L34 -29 L43 -26 L42 -21 Z','#ffb0af');
+        line('M27 -35 Q35 -45 41 -48','#9c95bc',1.65);
+        line('M48 -9 Q51 0 50 5','#676583',2.1);
+        oval(37.6,20.4,8.1,4.25,radial(37,20,8.1,'#ff939d','#f47492','#f3769133'),-.17);
+        line('M35 19 L34 21 M40 18 L39 20','#ffc1bb',1.3);
+        line('M44 12 L59 '+(6+twitch)+' M44 17 L58 '+(19+twitch),'#c6b9d9',2.1);
+        line('M13 -12 Q18 -17 24 -14','#585475',2.5);
+        eye(s);
+      });
+      path('M-27 -29 Q-14 -39 3 -34 Q-13 -34 -19 -28 Q-26 -24 -27 -29','#5d5c78');
+      oval(-21,-31,3.7,1.65,'#9894ae',-.36);
+      path('M-7.7 19 Q-2 18 0 17 Q4 19 8.3 19 C8 34 -7 34 -7.7 19Z','#5b183b',ink,2.5);
+      oval(0,25.7,5.3,3.35,'#ff798c');
+      if(face===3){
+        oval(0,23,9.2,8.4,'#151123');
+        oval(0,23,5,5.9,'#ff869a',0,ink,2.2);
+      }else{
+        line('M-12 17 Q-8 23 0 16 Q8 23 12 17','#f8e5dd',2.25);
+      }
+      path('M-4.8 12 C-5 9 5 9 4.8 12 Q0 20 -4.8 12','#ff92a7',ink,1.35);
+      oval(-1.4,11.7,1.45,.7,'#ffd6d6');
+    })
+  }
+  function toes(){
+    oval(0,3.7,5.4,4.1,'#f87996');
+    oval(0,2,3.4,3.4,'#ff8e9f');
+    for(const i of [-1,0,1])oval(5.55*i,-5.3+Math.abs(i)*2,2.1,2.5,'#ffa2ae',.25*i);
+  }
+  function paw(x,y,a,pads,scale=1){
+    at(x,y,a,()=>{
+      g.scale(scale,scale);
+      oval(0,0,11.8,13.1,border?rim:radial(-3,-4,17,'#434059','#242438','#11101f'),0,outline(),weight()*.92);
+      if(border)return;
+      line('M-9 -4 Q-7 -10 -2 -10','#8683a1',1.8);
+      if(pads)toes();
+      else line('M-3 11 L-3 7 M3.4 11 L3.5 7','#060611',1.8)
+    })
+  }
+  function arm(x,y,X,Y,r,pads,scale=1){
+    const d='M'+x+' '+y+' Q'+((x+X)/2)+' '+((y+Y)/2+4)+' '+X+' '+Y;
+    line(d,outline(),(border?26:22)*scale);
+    if(!border)line(d,'#1d1b2e',16*scale);
+    paw(X,Y,r,pads,scale);
+  }
+  function tummy(x,y,a,rx,ry){
+    at(x,y,a,()=>{
+      oval(0,0,rx,ry,border?rim:radial(-7,10,36,'#393449','#222034','#141221','#0e0d19'),0,outline(),weight());
+      if(!border){
+        path('M-18 4 Q-9 8 -5 7 L-8 3 Q4 5 13 3 L9 7 L18 6 Q10 14 4 14 L7 16 Q-9 16 -18 4','#44405c');
+        line('M-10 23 Q-3 27 4 25','#48405e',1.8);
+      }
+    })
+  }
+  function tail(d){
+    line(d,outline(),border?24:20.5);
+    if(!border){
+      line(d,'#1c1c30',14.2);
+      g.save();g.translate(-2,-3);line(d,'#484666',3.2);g.restore()
+    }
+  }
+  function pose(){
+    if(bodyType===0){
+      tail('M16 45 C56 80 89 40 74 16 Q63 -1 '+(78+kick*9)+' '+(-15+8*spring));
+      pair(s=>arm(15,41,32+s*4*spring,60+s*5*stride,s*.3,true,1.07));
+      tummy(0,25,0,30,36);
+      pair(s=>arm(22,21,58+spring*3,15+7*stride+s*3,-.21,true));
+      head(-2+1.3*spring,-20+stride*2.3,.058*spring-.03);
+    }else if(bodyType===1){
+      tail('M15 41 C56 72 82 39 68 18 Q64 10 '+(71+kick*8)+' '+(1+stride*7));
+      pair(s=>arm(18,16,60+2*spring,-35+stride*6+s*3,.36,true,1.1));
+      tummy(0,22,-.1,33,39);
+      pair(s=>paw(22+s*3*stride,52+spring*s*6,.36,true,1.25));
+      head(-2,-15+kick*2,-.12+.085*stride);
+    }else if(bodyType===2){
+      tail('M35 8 Q77 6 76 -26 C77 -50 49 -47 '+(57+stride*12)+' '+(-61+8*kick));
+      arm(26,8,66+4*stride,16-12*kick,.55,false,1.03);
+      arm(33,16,52+8*stride,42+7*spring,-.34,false,1.04);
+      tummy(17,9,-1.34,31,38);
+      arm(-9,17,-61+3*spring,41+6*stride,.56,true,1.09);
+      arm(5,17,-4+kick*8,45-5*stride,.39,true,1.1);
+      head(-32,-12+3*spring,-.12+.07*kick);
+    }else{
+      tail('M8 37 C48 67 76 31 66 -6 Q61 -18 '+(69+6*kick)+' '+(-32+5*spring));
+      tummy(1,22,-.5,39,38);
+      paw(33+spring*3,36+3*stride,.5,true,1.24);
+      paw(-1+3*stride,55+4*spring,-.22,true,1.19);
+      head(-15,-17+1.8*stride,-.27+.1*spring);
+      paw(-41,26+stride*4,-.32,false,1.04);
+      paw(8+kick*4,12+stride*5,.28,true,1.06);
+    }
+  }
+  border=true;pose();border=false;pose();
+}
+
+// Follow the food rain's 13 staggered six-lane waves, with room around the faces.
+function locate(a,t){
+  const u=(t-a.birth)/a.travel,beat=a.phase+t*a.tempo;
+  const turn=clamp((u-a.flipAt)/.37);
+  return {
+    x:a.x+a.drift*u+a.sway*sin(beat*.82),
+    y:-130+(H+260)*u+9*sin(beat*1.6),
+    angle:a.tilt+.297*sin(beat)+a.flip*tau*turn*turn*(3-2*turn),
+    squash:sin(beat*1.6)*.042,
+    pose:(beat+.8)%tau
+  }
+}
+function cast(){
+  let seed=13028;
+  function rnd(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296
+  }
+  const range=(a,b)=>a+(b-a)*rnd();
+  const cats=[];
+  for(let wave=0;wave<13;wave++){
+    let lanes=[0,1,2,3,4,5],poses=[0,1,2,3,4,5];
+    const take=arr=>arr.splice(Math.floor(rnd()*arr.length),1)[0];
+    for(let j=0;j<6;j++){
+      let lane=take(lanes),style=take(poses);
+      let birth=-.37+wave*.253+j*.032+range(-.045,.045);
+      const depth=rnd(),width=depth<.26?range(67,98):depth<.76?range(114,163):range(173,222);
+      const base={birth,width,style,mirror:rnd()<.36?-1:1,
+        phase:rnd()*tau,tempo:range(6.5,9.05),tilt:range(-.18,.18),sway:range(12,29),
+        flip:rnd()<.16?(rnd()<.5?-1:1):0,flipAt:range(.19,.51)};
+      // Choose paths that minimize prolonged overlap as faster cats pass slower ones.
+      let best,least=Infinity;
+      for(let attempt=0;attempt<12;attempt++){
+        let a={...base,x:(lane+range(.14,.86))*W/6,drift:range(-67,67),travel:Math.min(range(1.57,2.2),5.01-birth)};
+        let cost=0;
+        for(let n=1;n<14;n++){
+          let t=birth+a.travel*n/14;if(t<0)continue;
+          let p=locate(a,t);
+          cost+=.2*clamp((width*.35-Math.min(p.x,W-p.x))/width);
+          for (let k=cats.length-1;k>=0;k--){
+            let b=cats[k];if(t>b.birth+2.3)break;
+            if(t<b.birth||t>b.birth+b.travel||Math.abs(a.x-b.x)>390)continue;
+            let q=locate(b,t),d=(a.width+b.width)*.47;
+            let dx=p.x-q.x,dy=p.y-q.y;
+            cost+=Math.pow(clamp(1-(dx*dx+dy*dy)/(d*d)),2);
+          }
+        }
+        if(cost<least){least=cost;best=a}
+        if(least===0)break;
+      }
+      cats.push(best)
+    }
+  }
+  return cats.sort((a,b)=>a.width-b.width)
+}
+const actors=cast();
+const atlases=[];
+function drawKitten(ctx,style,phase){
+  if(typeof document==='undefined'){
+    paintKitten(ctx,style,phase);
+    return;
+  }
+  const N=30,S=252;
+  let slot=Math.round(phase/tau*N)%N;
+  const sx=(slot%6)*S, sy=Math.floor(slot/6)*S;
+  if(!atlases[style]){
+    let canvas=document.createElement('canvas');
+    canvas.width=S*6;canvas.height=S*5;
+    atlases[style]={canvas, pen:canvas.getContext('2d'), ready:[]};
+  }
+  const {canvas,pen,ready}=atlases[style];
+  if(!ready[slot]){
+    pen.save();
+    pen.translate(sx+S/2,sy+S/2);
+    pen.scale(S/200,S/200);
+    paintKitten(pen,style,slot*tau/N);
+    pen.restore();ready[slot]=true;
+  }
+  ctx.drawImage(canvas,sx,sy,S,S,-100,-100,200,200)
+}
+function drawFrame(ctx,t){
+  ctx.clearRect(0,0,W,H);
+  if(t<=0||t>=149/30)return;
+  const fade=Math.min(1,t/.10,(149/30-t)/.14);
+  for(const a of actors){
+    if(t<a.birth||t>a.birth+a.travel)continue;
+    const p=locate(a,t);
+    const s=a.width/[168,165,190,161,168,190][a.style];
+    ctx.save();
+    ctx.translate(p.x,p.y);ctx.rotate(p.angle);
+    ctx.scale(a.mirror*s*(1+p.squash),s*(1-p.squash));
+    ctx.globalAlpha=fade;
+    drawKitten(ctx,a.style,p.pose);
+    ctx.restore();
+  }
+}
+
+const surface=document.querySelector('canvas');
+const ctx=surface.getContext('2d',{alpha:true});
+const loop=new URLSearchParams(location.search).get('loop')==='1';
+let handle=0, start=null;
+function animate(now){
+  if(start===null)start=now;
+  let time=(now-start)/1000;
+  if(loop)time%=5;
+  if(time>=5){
+    ctx.clearRect(0,0,W,H);
+    atlases.forEach(a=>{a.canvas.width=0;a.canvas.height=0});
+    atlases.length=0;
+    return;
+  }
+  drawFrame(ctx,time);
+  handle=requestAnimationFrame(animate);
+}
+function play(){
+  cancelAnimationFrame(handle);
+  start=null;
+  handle=requestAnimationFrame(animate)
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)play()});
+play();
+})();
+</script>
+</body>
+</html>
