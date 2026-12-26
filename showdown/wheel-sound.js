@@ -55,12 +55,8 @@ function makeWheelSound(){
      const t=remaining>.5?(1-remaining)/2:1-.75*Math.cbrt(2*remaining)
      if(duration*t-last<.038)continue
      last=duration*t
-     cue(last,0,.055,.60+.30*t,1.12-.24*t+(k%2)*.07)
+     cue(last,0,.081,.57-.12*t,1.02-.10*t+(k%2)*.018)
    }
-   const coal=spin.slots[spin.index].coal
-   cue(duration-.025,0,.055,.92,.78)
-   if(coal)cue(duration,.10,.35,.90)
-   else cue(duration,.50,.55,.85)
  }
  return {sync,enable}
 }
