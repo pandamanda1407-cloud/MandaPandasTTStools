@@ -1,5 +1,6 @@
 import {fork} from 'node:child_process';
 import {withTeamLevelDance} from './team-level-renderer.mjs';
+import {heartFeed,withHeartMe,withThanksPreview,checkStudio} from './heart-me.mjs';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
@@ -72,7 +73,7 @@ function connector({channel, key}) {
   });
 }
 
-function feed(row, {call, outbox, spawnWorker, tickMs}) {
+function feed(row, {call, outbox, spawnWorker, tickMs, hearts}) {
   let proc, watchdog, reconnect, stopped = false, attempt = 0;
   let phase = 'Connecting to @' + row.channel, sentPhase, sentAt = 0, posting = false;
   let sending = false, sendFailures = 0, nextSend = 0;
@@ -85,8 +86,10 @@ function feed(row, {call, outbox, spawnWorker, tickMs}) {
       while (!stopped) {
         const batch = outbox.batch(row);
         if (!batch.length) break;
-        await send('events', {events: batch.map(record => JSON.parse(record.data))});
+        const events=batch.map(record => JSON.parse(record.data));
+        await send('events', {events});
         if (stopped) break;
+        hearts.delivered(row,events);
         outbox.acknowledge(row, batch.at(-1));
         sendFailures = 0;
       }
@@ -180,7 +183,7 @@ async function frameBytes(req) {
 
 // LIVE Studio cannot sign into the owner dashboard. Only explicit read-only
 // overlay resources and the protected frame-report endpoint use the relay.
-async function overlayProxy(req, res, site, siteToken, fetcher) {
+async function overlayProxy(req, res, site, siteToken, fetcher, hearts) {
   if (!req.url?.startsWith('/') || req.url.startsWith('//')) return respond(res, 404);
   const url = new URL(req.url, 'http://local.invalid');
   const isRead = req.method === 'GET' || req.method === 'HEAD';
@@ -195,7 +198,8 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
   if (isLive || isFrame) for (const name of ['x-perch-reporter','x-perch-source']) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
-  if (isRead && !isLive && url.pathname !== '/motion.js') for (const name of ['range','if-none-match','if-modified-since']) {
+  const extend=url.pathname==='/motion.js'||url.pathname==='/scene.js';
+  if (isRead && !isLive && !extend) for (const name of ['range','if-none-match','if-modified-since']) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
   let body;
@@ -231,7 +235,8 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
     if (!result.headers.has('content-encoding') && result.headers.has('content-length')) {
       pass['content-length'] = result.headers.get('content-length');
     }
-    if (url.pathname === '/motion.js' && result.status === 200) {
+    if (isLive && result.ok) hearts.headers(req.headers['x-perch-reporter'],pass);
+    if (extend && result.status === 200) {
       // Upstream validators and byte ranges describe the original script.
       const motionHeaders = {'Content-Type':'text/javascript; charset=utf-8',
         'Cache-Control':'no-cache', 'X-Content-Type-Options':'nosniff'};
@@ -241,8 +246,11 @@ async function overlayProxy(req, res, site, siteToken, fetcher) {
       }
       const original = await result.text();
       let script = original;
-      try { script = withTeamLevelDance(original); }
-      catch (error) { console.warn('Phoenix team dance:', error.message); }
+      if (url.pathname === '/motion.js') {
+        try { script = withTeamLevelDance(original); }
+        catch (error) { console.warn('Phoenix team dance:', error.message); }
+        script=withHeartMe(script);
+      } else script=withThanksPreview(script);
       res.writeHead(200, motionHeaders);
       return res.end(script);
     }
@@ -259,6 +267,7 @@ export async function startRelay({endpoint, secret, siteToken = '', port, spool,
       (site.protocol !== 'https:' && !['localhost','127.0.0.1','[::1]'].includes(site.hostname))) {
     throw Error('Phoenix relay configuration is incomplete.');
   }
+  const hearts=heartFeed({channel:process.env.PHOENIX_HEART_CHANNEL,source:process.env.PHOENIX_HEART_SOURCE},randomUUID);
   const feeds = new Map(), outbox = new Outbox(spool);
   let syncing = false, stopped = false, ready = false;
   async function call(payload) {
@@ -291,7 +300,7 @@ export async function startRelay({endpoint, secret, siteToken = '', port, spool,
       }
       outbox.discardInactive(active);
       for (const [id, row] of active) {
-        if (!feeds.has(id)) feeds.set(id, feed(row, {call, outbox, spawnWorker, tickMs}));
+        if (!feeds.has(id)) feeds.set(id, feed(row, {call, outbox, spawnWorker, tickMs, hearts}));
       }
       ready = true;
     } catch { ready = false; }
@@ -307,7 +316,7 @@ export async function startRelay({endpoint, secret, siteToken = '', port, spool,
     if (read && path==='/health') {
       return respond(res, 200, ready ? 'Phoenix relay ready' : 'Phoenix relay starting');
     }
-    overlayProxy(req, res, site, siteToken, fetcher).catch(() => respond(res, 502, 'Overlay temporarily unavailable'));
+    overlayProxy(req, res, site, siteToken, fetcher, hearts).catch(() => respond(res, 502, 'Overlay temporarily unavailable'));
   });
   await new Promise((resolve,reject) => { server.once('error',reject); server.listen(port,resolve); });
   const timer = setInterval(() => void sync(),pollMs);
@@ -328,5 +337,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const relay = await startRelay({endpoint:process.env.PHOENIX_RELAY_URL,
     secret:process.env.PHOENIX_RELAY_SECRET, siteToken:process.env.PHOENIX_SITE_TOKEN,
     port:Number(process.env.PORT || 10000), spool:process.env.PHOENIX_SPOOL || join(tmpdir(),'phoenix-relay.sqlite')});
+  void checkStudio({source:process.env.PHOENIX_HEART_SOURCE},process.env.RENDER_EXTERNAL_URL).catch(()=>{});
   for (const sig of ['SIGTERM','SIGINT']) process.once(sig, () => { void relay.close(); });
 }
