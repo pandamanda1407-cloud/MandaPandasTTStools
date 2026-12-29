@@ -1,3 +1,86 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
+// Bad Advice has its own state and authenticated PC connection. Only pinned assets can be served on this origin.
+const adviceHandler=(()=>{
+const pins={"/overlay.js":"5417017f8f5abc6fd24d4d8c3741eb1bef05f93b0fd3f3f5ed407e4eb5b5fd46","/overlay.html":"d51c7a6af358424b6e610d23b744416cde2a37a886b59a26bfa063a411e30aa5","/overlay.css":"e52dee873f421e33216fcdebdab35ce2fa6894b81a709e1b248c615569632d25"};
+const hash = data => createHash('sha256').update(data).digest('hex');
+const assets=new Map();
+const allowed={'/overlay.html':'text/html; charset=utf-8','/overlay.js':'application/javascript','/overlay.css':'text/css'};
+const ready=()=>assets.size===Object.keys(allowed).length;
+const isKey = (token, expected) => typeof token === 'string' && token.length < 160 && timingSafeEqual(Buffer.from(hash(token), 'hex'), Buffer.from(expected, 'hex'));
+const jobs = new Map();
+let lastAgent = 0, lastCapture = 0, live = null, test = null;
+function json(res, code, data) {
+  res.writeHead(code, {'Content-Type':'application/json', 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer'});
+  res.end(JSON.stringify(data));
+}
+function current(state, now) {
+  return state && now - lastAgent < 8000 && state.started + 15000 > now ? state : null;
+}
+function sanitize(active) {
+  if (!active || typeof active.text !== 'string' || typeof active.started !== 'number' || !Number.isFinite(active.started)) return null;
+  return {seq:String(active.seq).slice(0,80), text:active.text.slice(0,240), color:Math.abs(Number(active.color)||0)%5, started:active.started};
+}
+async function readJson(req) {
+  const parts=[]; let size=0;
+  for await (const part of req) { size+=part.length; if (size>65536) throw Error('body'); parts.push(part); }
+  return JSON.parse(Buffer.concat(parts).toString('utf8'));
+}
+function finish(job, code, data) {
+  clearTimeout(job.timeout); jobs.delete(job.id);
+  for (const res of job.clients) if (!res.destroyed) json(res,code,data);
+}
+return async function handleAdvice(req,res){
+  try {
+    const u=new URL(req.url,'http://localhost'), p=u.pathname, now=Date.now();
+    if (req.method==='POST' && p.startsWith('/asset/')) {
+      if (!isKey((req.headers.authorization||'').replace(/^Bearer /,''),"d075c87cac76e643ac8a06fc2f679caf878c5875a2a43bf7056b33e822316169")) return json(res,403,{});
+      const name=p.slice(6);
+      if(!Object.hasOwn(allowed,name))return json(res,404,{});
+      let size=0;const chunks=[];
+      for await (const b of req){size+=b.length;if(size>5000000)throw Error();chunks.push(b);}
+      if(!size) throw Error();
+      let bytes=Buffer.concat(chunks);
+      if(hash(bytes)!==pins[name])return json(res,400,{error:'Asset version mismatch'});
+      if(name==='/overlay.html')bytes=Buffer.from(bytes.toString().replaceAll('="/overlay.', '="./overlay.'));
+      if(name==='/overlay.js')bytes=Buffer.from(bytes.toString().replaceAll("location.pathname===","location.pathname.slice(11)===").replaceAll("'/api/","'./api/"));
+      assets.set(name,{bytes,type:allowed[name]});
+      return json(res,200,{ok:true});
+    }
+    if (req.method==='GET'||req.method==='HEAD') {
+      if(!ready()&&['/overlay','/preview','/test'].includes(p)){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end('<!doctype html><meta http-equiv="refresh" content="3"><style>body{background:transparent}</style>');}
+      const asset=assets.get(['/overlay','/preview','/test'].includes(p)?'/overlay.html':p);
+      if (asset) {
+        res.writeHead(200,{'Content-Type':asset.type,'Content-Length':asset.bytes.length,'Cache-Control':p.startsWith('/art/')||p.startsWith('/fonts/')?'public, max-age=86400':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+        return res.end(req.method==='HEAD'?undefined:asset.bytes);
+      }
+      if (p==='/health') return json(res,200,{app:'Bad Advice',ready:ready(),capture:now-lastCapture<5000,pcConnected:now-lastAgent<8000});
+      if (p==='/api/live') { if(ready())lastCapture=now; return json(res,200,{active:current(live,now),now}); }
+      if (p==='/api/test-state') return json(res,200,{active:current(test,now),now});
+    }
+    if (req.method==='POST'&&p==='/agent') {
+      if (!isKey((req.headers.authorization||'').replace(/^Bearer /,''),"d075c87cac76e643ac8a06fc2f679caf878c5875a2a43bf7056b33e822316169")) return json(res,403,{error:'Unauthorized'});
+      const body=await readJson(req);
+      lastAgent=Date.now();
+      live=sanitize(body.live); test=sanitize(body.test);
+      for(const ack of Array.isArray(body.acks)?body.acks:[]) {
+        const job=jobs.get(ack.id); if (job&&[200,400,401,409,503].includes(ack.code)) finish(job,ack.code,ack.result);
+      }
+      return json(res,200,{missing:Object.keys(allowed).filter(x=>!assets.has(x)),capture:now-lastCapture<4000,jobs:[...jobs.values()].map(({id,gift,eventId,test})=>({id,gift,eventId,test}))});
+    }
+    if (p==='/api/trigger'&&['POST','GET'].includes(req.method)) {
+      if(!isKey(u.searchParams.get('token'),"2642bbe2a6d98621be443dbe94e511c7d6a30fc7bc41915c62959a82f94c5b57")) return json(res,401,{error:'Invalid gift link'});
+      if(!ready()||now-lastAgent>=8000) return json(res,503,{error:'Open Start Bad Advice on the stream PC.'});
+      const gift=u.searchParams.get('gift'), suppliedId=u.searchParams.get('eventId'), test=u.searchParams.get('test')==='1';
+      if(gift!=="1534132"||gift.length>100||suppliedId?.length>200) return json(res,400,{error:'Invalid gift or event ID'});
+      if(jobs.size>=200) return json(res,429,{error:'Please retry shortly'});
+      const id=randomUUID(), job={id,gift,eventId:suppliedId||id,test,clients:[res]};
+      job.timeout=setTimeout(()=>finish(job,503,{error:'The PC did not acknowledge the gift.'}),20000);
+      jobs.set(id,job); return;
+    }
+    json(res,404,{error:'Not found'});
+  } catch { if(!res.headersSent) json(res,400,{error:'Invalid request'}); }
+}
+})();
 import {fork} from 'node:child_process';
 import {withTeamLevelDance} from './team-level-renderer.mjs';
 import {heartFeed,withHeartMe,withThanksPreview,checkStudio} from './heart-me.mjs';
@@ -307,6 +390,10 @@ export async function startRelay({endpoint, secret, siteToken = '', port, spool,
     finally { syncing = false; }
   }
   const server = createServer((req,res) => {
+    if(req.url.startsWith('/bad-advice/')){
+      req.url=req.url.slice('/bad-advice'.length);
+      return adviceHandler(req,res);
+    }
     const path=req.url?.split('?')[0];
     const read=req.method==='GET'||req.method==='HEAD';
     if(read && (path==='/'||path==='/studio')){
