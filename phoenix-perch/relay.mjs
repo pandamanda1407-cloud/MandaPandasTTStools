@@ -1,7 +1,7 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 // Bad Advice has its own state and authenticated PC connection. Only pinned assets can be served on this origin.
 const adviceHandler=(()=>{
-const pins={"/overlay.js":"5417017f8f5abc6fd24d4d8c3741eb1bef05f93b0fd3f3f5ed407e4eb5b5fd46","/overlay.html":"d51c7a6af358424b6e610d23b744416cde2a37a886b59a26bfa063a411e30aa5","/overlay.css":"e52dee873f421e33216fcdebdab35ce2fa6894b81a709e1b248c615569632d25"};
+const pins={"/overlay.js":"a3d070f4ed0ed75d3d39cd0ce7b84510463fc1003f35c27a8475af2f3fe6221a","/overlay.html":"d51c7a6af358424b6e610d23b744416cde2a37a886b59a26bfa063a411e30aa5","/overlay.css":"e52dee873f421e33216fcdebdab35ce2fa6894b81a709e1b248c615569632d25"};
 const hash = data => createHash('sha256').update(data).digest('hex');
 const assets=new Map();
 const allowed={'/overlay.html':'text/html; charset=utf-8','/overlay.js':'application/javascript','/overlay.css':'text/css'};
