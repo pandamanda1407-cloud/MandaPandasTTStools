@@ -1,0 +1,53 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><title>Voice Changer • Manda</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;color:#f7f6ff;font:16px/1.5 system-ui}body.setup{background:radial-gradient(ellipse at top,#30164b,#0b0916 68%);padding:20px}main{max-width:500px;width:100%}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}p{color:#d4cce2}b,a,output{color:#53edea}b{font-size:12px;letter-spacing:2px}input,button{border:0;font:inherit;border-radius:12px;padding:12px;width:100%;margin:6px 0}button{background:#57f4eb;color:#120b24;font-weight:700;cursor:pointer}input{background:#201a30;color:white;border:1px solid #736684}section{display:grid;place-items:center;background:#141022;border:1px solid #47325a;border-radius:20px;padding:16px;margin:16px 0;min-height:240px}output{text-align:center}#badge{position:relative;width:94vmin;height:94vmin;border-radius:50%;animation:pulse 1.6s ease-in-out infinite alternate}.setup #badge{width:175px;height:175px}img{width:100%;height:100%;border-radius:50%}i{position:absolute;width:1.34%;border-radius:100px;top:34%;transform-origin:center;background:currentColor;box-shadow:0 0 .65em currentColor;animation:wave ease-in-out infinite alternate}
+@keyframes wave{0%{transform:scaleY(.21)}37%{transform:scaleY(.81)}59%{transform:scaleY(.46)}100%{transform:scaleY(1)}}
+@keyframes pulse{from{box-shadow:-.4vmin 0 1vmin #e433ffaa,.4vmin 0 1vmin #00edffaa}to{box-shadow:-.6vmin 0 3vmin #df23ff,.6vmin 0 3vmin #00edff}}
+[hidden]{display:none!important}</style>
+<body><main hidden><b>MANDA &nbsp; / &nbsp; LIVE STUDIO</b><h1>Voice changer setup</h1>
+<p>Open Voicemod on your streaming PC. Paste your <a href="https://voicemod.typeform.com/to/Zh5ZHRED" target=_blank rel=noopener>free Control API key</a> here. Allow local access if prompted.</p>
+<form><input type=password autocomplete=off required placeholder="Voicemod Control API key" aria-label="Voicemod Control API key"><button>Connect to Voicemod</button></form>
+<section><output>Waiting for a connection</output></section>
+<p id=note>Turn Voice Changer on and off in Voicemod. Once both states are confirmed, you can copy your private Studio link.</p>
+<button hidden id=copy>Copy private Studio link</button><input hidden id=url readonly aria-label="Private source URL">
+<p>Keep the link private. It contains your key after the # and connects directly to Voicemod on this PC. No microphone access needed.</p></main>
+<div id=badge hidden><img src="mic.png" alt="Voice changer in use"></div>
+<script>
+const $=q=>document.querySelector(q),badge=$('#badge'),out=$('output'),copy=$('#copy'),url=$('#url'),setup=location.search==='?setup';
+for(let side of [0,1]) [4,7,12,17,11,8,14,18,12,7,4].forEach((h,j)=>{
+ let bar=document.createElement('i');Object.assign(bar.style,{[side?'right':'left']:(9+j*2.31)+'%',height:h+'%',marginTop:-h/2+'%',color:'hsl('+(180+j*12)+' 100% 62%)',animationDuration:(.56+((j*7+side)%9)*.057)+'s',animationDelay:-(j*.136+side*.32)+'s'});badge.append(bar)
+});
+let key='',sock,timer,seen=0,port=0,last=0,auth=false;
+const ports=[59129,20000,39273,42152,43782,46667,35679,37170,38501,33952,30546];
+function clearState(msg){badge.hidden=true;copy.hidden=url.hidden=true;out.textContent=msg;auth=false;last=0}
+function connect(){
+ clearTimeout(timer);let old=sock;sock=null;if(old)old.close();
+ clearState('Looking for Voicemod…');
+ let s;try{s=new WebSocket('ws://127.0.0.1:'+ports[port]+'/v1')}catch{out.textContent='Local connection blocked. Allow local network access.';return}
+ sock=s;let start=Date.now(),opened=false;
+ function retry(){if(s!==sock)return;sock=null;clearTimeout(timer);s.close();clearState('Waiting for Voicemod. Check local network access.');port=(port+1)%ports.length;timer=setTimeout(connect,port?120:2200)}
+ function send(action,payload={}){if(s.readyState===1)s.send(JSON.stringify({id:crypto.randomUUID(),action,payload}))}
+ s.onopen=()=>{if(s!==sock)return;opened=true;start=Date.now();send('registerClient',{clientKey:key})};
+ s.onclose=s.onerror=retry;
+ s.onmessage=e=>{
+ if(s!==sock)return;let m;try{m=JSON.parse(e.data)}catch{return}
+ let a=m?.actionType||m?.action,p=m?.actionObject??m?.payload;
+ if(a==='registerClient'){
+ let code=Number(p?.status?.code??p?.status??p?.code);
+ if(code!==200){clearTimeout(timer);sock=null;s.close();clearState('Voicemod did not authorize this key. Check the key and reconnect.');return}
+ auth=true;start=Date.now();out.textContent='Connected • Checking the switch…';send('getVoiceChangerStatus');return}
+ if(!auth)return;
+ let on=a==='voiceChangerEnabledEvent'?true:a==='voiceChangerDisabledEvent'?false:['toggleVoiceChanger','getVoiceChangerStatus','voiceChangerStatus'].includes(a)?p?.value:null;
+ if(typeof on!=='boolean')return;
+ last=Date.now();badge.hidden=!on;seen|=on?1:2;out.textContent=on?'Connected • Voice changer ON':'Connected • Voice changer OFF';
+ if(setup&&seen===3){copy.hidden=false;$('#note').textContent='Both states confirmed. Add the link as a 500 × 500 Link source in LIVE Studio. Toggle again to check the Studio preview.'}
+ };
+ function tick(){if(sock!==s)return;if(Date.now()-(last||start)>(opened?4500:1700))return retry();if(auth)send('getVoiceChangerStatus');timer=setTimeout(tick,1000)}
+ timer=setTimeout(tick,1000)
+}
+if(setup){document.body.className='setup';$('main').hidden=false;$('section').prepend(badge);
+$('form').onsubmit=e=>{e.preventDefault();key=$('input').value.trim();seen=0;if(key)connect()};
+copy.onclick=async()=>{let link=location.origin+location.pathname+'#key='+encodeURIComponent(key);try{await navigator.clipboard.writeText(link);copy.textContent='Copied • Paste into LIVE Studio'}catch{url.value=link;url.hidden=false;url.select()}}
+}else if(location.search==='?preview'){badge.hidden=false}
+else{key=new URLSearchParams(location.hash.slice(1)).get('key');if(key)connect()}
+</script></body></html>
