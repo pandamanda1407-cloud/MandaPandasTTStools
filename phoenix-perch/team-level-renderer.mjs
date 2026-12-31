@@ -5,6 +5,9 @@ const effect = readFileSync(new URL('./team-level-dance.js', import.meta.url), '
 // The stream renderer is supplied by the creator Site. Extend its existing dance
 // and its two canvas passes so the LIVE source and its captured frames match.
 export function withTeamLevelDance(source) {
+  source=source.replace('mast(g,t);glass(g,t);','mast(g,t);g.translate(0,window.perchDrop||0);glass(g,t);')
+    .replace('yearPlaque(g,t);','if(!window.perchDrop)yearPlaque(g,t);')
+    +'\n;window.addEventListener("DOMContentLoaded",'+centralParty.toString()+',{once:true});\n';
   if (source.includes('function phoenixTeamLevelDance(')) return source;
   const start = /this\.choreography\s*=\s*null\s*;\s*this\.sceneImage\s*=\s*null\s*;/;
   const behind = /if\s*\(\s*this\.development\s*\)\s*this\.ctx\.translate\(\s*stepX\s*,\s*stepY\s*\)\s*;/;
@@ -17,4 +20,129 @@ export function withTeamLevelDance(source) {
     .replace(start, match => match + "if(name==='levelUp')this.choreography=phoenixTeamLevelDance(this.key);")
     .replace(behind, match => draw(false) + match)
     .replace(front, match => draw(true) + match) + '\n' + effect;
+}
+
+// The server clock is sampled on the existing, authenticated Studio poll.
+function centralParty(){
+ const demo=preview&&parent===window&&new URLSearchParams(location.search).get('midnight')==='2027';
+ if(preview&&!demo)return;
+ const target=Date.parse('2027-01-01T00:00:00-06:00');
+ let offset=0,active=false,started=false,done=false,wasYear=false,eligible=false;
+ let end=target, last=0, seenBefore=false;
+ const clock=()=>Date.now()+offset;
+ const surface=document.createElement('canvas');
+ surface.style.cssText='position:absolute;pointer-events:none;z-index:5;display:block';
+ const g=surface.getContext('2d');
+ const colors=['#ffcd55','#fff5d4','#ff638e','#78efff','#bf92ff'];
+ const pad=v=>String(v).padStart(2,'0');
+ function label(txt,x,y,size,width){
+  g.font='1000 '+size+'px "Arial Black","Segoe UI",sans-serif';
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  const gold=g.createLinearGradient(0,y-size*.45,0,y+size*.5);
+  ['#fffefa','#ffe489','#ffae39','#ffed99'].forEach((c,i)=>gold.addColorStop(i/3,c));
+  g.strokeStyle='#32143d';g.lineWidth=size*.16;g.strokeText(txt,x,y,width);
+  g.fillStyle=gold;g.fillText(txt,x,y,width)
+ }
+ function draw(t){
+  const box=bird.canvas.getBoundingClientRect(),size=Math.min(box.width,box.height);
+  if(!size)return;
+  const n=Math.max(480,Math.min(1100,Math.round(size*devicePixelRatio)));
+  if(surface.width!==n)surface.width=surface.height=n;
+  Object.assign(surface.style,{width:size+'px',height:size+'px',left:(box.left+(box.width-size)/2)+'px',top:(box.bottom-size)+'px'});
+  g.setTransform(n/320,0,0,n/320,0,0);g.clearRect(0,0,320,320);
+  if(t<0){
+   const s=Math.ceil(-t),drop=Math.max(0,1+t/10);
+   window.perchDrop=drop*104;
+   if((bird.red?.draw||bird.action==='trendingFigure')&&typeof drawNewYearBall==='function')drawNewYearBall(g,bird.clock);
+   if(t>=-10){
+    const y=73+drop*104;
+    g.beginPath();g.arc(69,y,43,-Math.PI/2,Math.PI*1.5);g.fillStyle='#201136ad';g.fill();
+    g.beginPath();g.arc(69,y,42,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-drop));g.strokeStyle='#fff29e';g.lineWidth=2;g.stroke();
+    label(s,69,y,65+8*((t+10)%1),74)
+   }else{
+    const value=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':');
+    g.beginPath();g.roundRect(4,175,130,48,10);g.fillStyle='#28143bf7';g.fill();g.lineWidth=2;g.strokeStyle='#ffd579';g.stroke();
+    label(value,69,192,26,121);label('CENTRAL TIME',69,213,10,115);
+   }
+   return
+  }
+  g.globalAlpha=Math.min(1,(32-t)/2);
+  for(let i=0;i<110;i++){
+   const x=(i*137.6+Math.sin(i+t*2)*12+320)%320,y=((t*(38+i%42)+i*73)%360)-20;
+   if((x>72&&x<248&&y>70&&y<250)||y>t*140)continue;
+   g.save();g.translate(x,y);g.rotate(i+t*3);g.fillStyle=colors[i%5];g.fillRect(-1,-3,2.6,6*Math.cos(i+t*4));g.restore()
+  }
+  for(let i=0;i<5;i++){
+   const j=Math.floor(t/1.65-i/5),u=t/1.65-i/5-j;
+   if(j<0)continue;
+   const x=i%2?262+21*Math.cos(j+i):51+24*Math.sin(j*7+i),y=55+46*(1+Math.sin(j*3+i*11));
+   g.save();g.globalAlpha*=1-u*u;
+   for(let k=0;k<48;k++){
+    const a=k*Math.PI/24,r=(16+(k%3)*22)*(1-(1-u)**3);
+    g.strokeStyle=colors[(i+j+k%2)%5];g.lineWidth=1.6;
+    g.beginPath();g.moveTo(x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8+30*u*u);g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r+34*u*u);g.stroke()
+   }
+   g.restore()
+  }
+  if(t<5||t>24){
+   label('HAPPY NEW YEAR',160,262,22,280);label('2027',160,295,46,235)
+  }else if(t>12.9)label('HAPPY 10TH, BIG RED!',160,292,25,301);
+  g.globalAlpha=1
+ }
+ function tick(){
+  const t=(clock()-end)/1000;
+  if(t>=32){
+   if(!bird.tenParty&&bird.age===9){changeAge(10);bird.start('watch')}
+   if(active)bird.newYear=wasYear;
+   surface.remove();done=true;return
+  }
+  if(!active){wasYear=bird.newYear;active=true;document.body.append(surface)}
+  if(t<0){seenBefore=true;bird.newYear=true}
+  else if(!started){
+   started=true;window.perchDrop=0;bird.newYear=false;
+   for(const item of bird.queue)if(item.age===9)item.age=10;
+   if(eligible&&bird.age===9&&!bird.tenParty&&(seenBefore||t<2)){
+    bird.busy=true;bird.start('grow',{age:10});
+    bird.queue.unshift({name:'sweeterTogether',count:1,age:10},{name:'dance',count:1,age:10});
+   }else if(bird.age===9&&!bird.tenParty){changeAge(10);bird.start('watch')}
+   bird.start('fireworks')
+  }
+  if(t>=14&&!bird.midnightStars){bird.midnightStars=true;bird.start('starFall')}
+  if(t>=23&&!bird.midnightFinale){bird.midnightFinale=true;bird.start('fireworks')}
+  if(t<-10||performance.now()-last>30){last=performance.now();draw(t)}
+  if(t<-11)setTimeout(tick,Math.min(400,Math.max(10,(1-Math.ceil(-t)-t)*1000+3)));
+  else requestAnimationFrame(tick)
+ }
+
+ if(demo){
+  document.title='Big Red • Midnight rehearsal';
+  document.body.style.background='radial-gradient(ellipse at center,#482652,#100b22 75%)';
+  eligible=true;end=clock()+15000;requestAnimationFrame(tick);return
+ }
+ // Date is an absolute instant. Only correct significant local clock skew.
+ async function calibrate(){
+  if(started||done)return;
+  try{
+   const sent=Date.now(),res=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(4000)});
+   const server=Date.parse(res.headers.get('Date')),lag=Date.now()-sent;
+   const skew=server+500+lag/2-Date.now();
+   if(res.ok&&lag<1800&&Number.isFinite(skew)&&!started&&Math.abs(clock()-end)>15000)
+    offset=Math.abs(skew)>1200?skew:0;
+  }catch{}
+  if(clock()<end-15000)setTimeout(calibrate,60000)
+ }
+ calibrate();
+ const oldSet=bird.setAge.bind(bird),oldStart=bird.start.bind(bird);
+ bird.setAge=function(age){oldSet(age===9&&(started||done)?10:age)};
+ bird.start=function(name,opts={}){
+  if(this.tenParty&&name==='watch'&&this.t<this.end-.15&&this.busy===false){this.busy=true;return}
+  if((started||done)&&opts.age===9)opts.age=10;
+  return oldStart(name,opts)
+ };
+ function ready(){
+  if(!bird.age)return setTimeout(ready,100);
+  eligible=bird.age===9;
+  if(bird.age>=9)tick()
+ }
+ ready()
 }
