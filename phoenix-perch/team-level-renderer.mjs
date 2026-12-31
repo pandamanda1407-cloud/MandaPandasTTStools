@@ -103,6 +103,12 @@ function centralParty(){
    if(active)bird.newYear=wasYear;
    surface.remove();done=true;return
   }
+  if(t>=-12&&eligible&&!bird.midnightReady&&bird.milestone&&typeof prepareRunway==='function'&&typeof redAction==='function'){
+   bird.midnightReady=true;
+   const next={age:10,milestone:bird.milestone};
+   const cake=prepareRunway(next),dance=redAction(next,'dance');
+   for(const frame of [cake.image,cake.finale,dance?.image])frame?.decode?.().catch(()=>{});
+  }
   if(!active){wasYear=bird.newYear;active=true;document.body.append(surface)}
   if(t<0){seenBefore=true;bird.newYear=true}
   else if(!started){
