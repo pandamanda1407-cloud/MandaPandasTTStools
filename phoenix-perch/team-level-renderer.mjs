@@ -5,9 +5,16 @@ const effect = readFileSync(new URL('./team-level-dance.js', import.meta.url), '
 // The stream renderer is supplied by the creator Site. Extend its existing dance
 // and its two canvas passes so the LIVE source and its captured frames match.
 export function withTeamLevelDance(source) {
-  source=source.replace('mast(g,t);glass(g,t);','mast(g,t);if(window.perchDrop){g.fillStyle=metallic(g,0,3.5);g.fillRect(-3.5,-51,7,100)}g.translate(0,window.perchDrop||0);glass(g,t);')
+  source=source
+    .replace(/let str=intro\?'Make a wish[^']*':'Happy 10th, Big Red!';/,"let str='Happy 10th Birthday, Big Red!';")
+    .replace("const intro=1-ramp(t,2.02,2.67),end=", "const intro=0,end=")
+    .replace("ctx.drawImage(this.reels[sheet],sx,sy,w,h,dx,dy,w,h)","featherFollow(ctx,this.reels[sheet],sx,sy,w,h,dx,dy,343,dy+h-184,t,'birthday')")
+    .replace("ctx.drawImage(this.juvenile,sx,sy,w,h,left+x*scale,top+y*scale,w*scale,h*scale);","ctx.save();ctx.translate(left,top);ctx.scale(scale,scale);featherFollow(ctx,this.juvenile,sx,sy,w,h,x,y,clip.collar[i][0]/8,clip.collar[i][1]/8,bird.clock,'rest');ctx.restore();")
+    .replace("g.translate(-384,-631);\n g.drawImage(image,sx,sy,w,h,dx,dy,w,h);","g.translate(-384,-631);\n if(bird.age>=10&&clip.collar?.[i]&&['dance','levelUp','celebrate','sweeterTogether','yummy2027'].includes(bird.action))featherFollow(g,image,sx,sy,w,h,dx,dy,clip.collar[i][0]/8,clip.collar[i][1]/8,bird.clock,'dance');else g.drawImage(image,sx,sy,w,h,dx,dy,w,h);")
+    .replace('mast(g,t);glass(g,t);','mast(g,t);if(window.perchDrop){g.fillStyle=metallic(g,0,3.5);g.fillRect(-3.5,-51,7,100)}g.translate(0,window.perchDrop||0);glass(g,t);')
     .replace('yearPlaque(g,t);','if(!window.perchDrop)yearPlaque(g,t);')
     +'\n;window.addEventListener("DOMContentLoaded",'+centralParty.toString()+',{once:true});\n';
+  source+='\n'+featherFollow.toString()+'\n';
   if (source.includes('function phoenixTeamLevelDance(')) return source;
   const start = /this\.choreography\s*=\s*null\s*;\s*this\.sceneImage\s*=\s*null\s*;/;
   const behind = /if\s*\(\s*this\.development\s*\)\s*this\.ctx\.translate\(\s*stepX\s*,\s*stepY\s*\)\s*;/;
@@ -61,8 +68,8 @@ function centralParty(){
     label(s,69,y,65+8*((t+10)%1),74)
    }else{
     const value=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':');
-    g.beginPath();g.roundRect(4,175,130,48,10);g.fillStyle='#28143bf7';g.fill();g.lineWidth=2;g.strokeStyle='#ffd579';g.stroke();
-    label(value,69,192,26,121);label('CENTRAL TIME',69,213,10,115);
+    g.beginPath();g.roundRect(4,175,130,34,10);g.fillStyle='#28143bf7';g.fill();g.lineWidth=2;g.strokeStyle='#ffd579';g.stroke();
+    label(value,69,193,26,121);
    }
    return
   }
@@ -86,7 +93,7 @@ function centralParty(){
   }
   if(t<5||t>24){
    label('HAPPY NEW YEAR',160,262,22,280);label('2027',160,295,46,235)
-  }else if(t>12.9)label('HAPPY 10TH, BIG RED!',160,304,21,292);
+  }else if(t>12.9)label('HAPPY 10TH BIRTHDAY, BIG RED!',160,304,21,292);
   g.globalAlpha=1
  }
  function tick(){
@@ -150,4 +157,66 @@ function centralParty(){
   if(bird.age>=9)tick()
  }
  ready()
+}
+
+// Keep the 3D pose as the shoulder track. The wrists lead the primaries,
+// with a slower settling motion on folded wings. All units are atlas pixels.
+function featherFollow(g,img,sx,sy,w,h,x,y,cx,cy,time,mode){
+ const idle=mode==='rest',party=mode==='birthday';
+ const pad=54,W=w+2*pad,H=h+2*pad;
+ const smooth=v=>v<0?0:v>1?1:v*v*(3-2*v);
+ const fall=(a,b,v)=>smooth((v-a)/(b-a));
+ const sin=Math.sin;
+ const gain=party?fall(3.9,5.8,time):1;
+ if(!gain||!img?.naturalWidth||featherFollow.disabled)return g.drawImage(img,sx,sy,w,h,x,y,w,h);
+ const canvas=featherFollow.surface??=document.createElement('canvas');
+ if(canvas.width<850){canvas.width=canvas.height=880}
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.clearRect(0,0,W,H);ctx.drawImage(img,sx,sy,w,h,pad,pad,w,h);
+ const X=cx-x+pad,Y=cy-y+pad,top=Math.max(1,Math.floor(Y-145));
+ let frame;
+ try{frame=ctx.getImageData(0,top,W,H-top)}catch{featherFollow.disabled=true;return g.drawImage(img,sx,sy,w,h,x,y,w,h)}
+ const src=frame.data,out=ctx.createImageData(W,H-top),pixels=out.data;
+ const a=new Uint32Array(src.buffer),b=new Uint32Array(pixels.buffer);b.set(a);
+ const length=party?161:190;
+ for(const side of [-1,1]){
+  const extent=side<0?cx-x:x+w-cx;
+  const spread=idle?0:fall(137,222,extent);
+  const pace=idle?2.65:party?7.38:6.28;
+  const phase=pace*time+side*.29;
+  const sigh=sin(phase*.54+.4);
+  const lift=sin(phase-.9),tip=sin(phase-1.67);
+  const fold=gain*(1-spread)*(idle?19+13*lift+5*sigh:10+7*lift);
+  const first=Math.max(1,Math.floor(side<0?X-extent-45:X+47));
+  const last=Math.min(W-2,Math.ceil(side<0?X-47:X+extent+45));
+  for(let u=first;u<=last;u++){
+   const d=(u-X)*side,outer=fall(90,197,d),base=fall(47,89,d);
+   const wrist=fall(66,161,d),bend=fall(115,245,d);
+   const dy=spread*gain*(wrist*(12*lift-6)+bend*(25*tip+10));
+   const dx=spread*gain*bend*(6*sin(phase-.6)-4);
+   const tail=side<0?1-fall(126,178,d):1;
+   const border=Y-top+5-outer*142;
+   for(let v=Math.max(1,Math.floor(border));v<H-top-1;v++){
+    const pos=v*W+u;
+    const depth=(v+top-Y)/length;
+    const tips=smooth((depth-.03)*.96);
+    const flex=base*tips*tail;
+    const edge=fall(border,border+58,v);
+    const drift=fold*flex;
+    const xx=u-side*(dx*edge+drift*(1.68-.80*tips));
+    const yy=v-dy*edge+drift*.76;
+    const l=xx|0,m=yy|0;
+    if(l<0||m<0||l>=W-1||m>=H-top-1){b[pos]=0;continue}
+    const q=m*W+l;
+    if(!(a[q]|a[q+1]|a[q+W]|a[q+W+1])){b[pos]=0;continue}
+    const f=xx-l,r=yy-m;
+    for(let k=0;k<4;k++){
+     const p=q*4+k;
+     pixels[pos*4+k]=(1-r)*(src[p]*(1-f)+src[p+4]*f)+r*(src[p+W*4]*(1-f)+src[p+W*4+4]*f)
+    }
+   }
+  }
+ }
+ ctx.putImageData(out,0,top);
+ g.drawImage(canvas,0,0,W,H,x-pad,y-pad,W,H)
 }
