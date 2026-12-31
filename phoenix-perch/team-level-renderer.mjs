@@ -5,7 +5,7 @@ const effect = readFileSync(new URL('./team-level-dance.js', import.meta.url), '
 // The stream renderer is supplied by the creator Site. Extend its existing dance
 // and its two canvas passes so the LIVE source and its captured frames match.
 export function withTeamLevelDance(source) {
-  source=source.replace('mast(g,t);glass(g,t);','mast(g,t);g.translate(0,window.perchDrop||0);glass(g,t);')
+  source=source.replace('mast(g,t);glass(g,t);','mast(g,t);if(window.perchDrop){g.fillStyle=metallic(g,0,3.5);g.fillRect(-3.5,-51,7,100)}g.translate(0,window.perchDrop||0);glass(g,t);')
     .replace('yearPlaque(g,t);','if(!window.perchDrop)yearPlaque(g,t);')
     +'\n;window.addEventListener("DOMContentLoaded",'+centralParty.toString()+',{once:true});\n';
   if (source.includes('function phoenixTeamLevelDance(')) return source;
@@ -86,7 +86,7 @@ function centralParty(){
   }
   if(t<5||t>24){
    label('HAPPY NEW YEAR',160,262,22,280);label('2027',160,295,46,235)
-  }else if(t>12.9)label('HAPPY 10TH, BIG RED!',160,292,25,301);
+  }else if(t>12.9)label('HAPPY 10TH, BIG RED!',160,304,21,292);
   g.globalAlpha=1
  }
  function tick(){
@@ -132,6 +132,11 @@ function centralParty(){
   if(clock()<end-15000)setTimeout(calibrate,60000)
  }
  calibrate();
+ const enqueue=bird.enqueue?.bind(bird);
+ bird.enqueue=function(name,age,...args){
+  if(name==='grow'&&age===10&&(started||done)&&(this.age===10||this.tenParty))return;
+  return enqueue(name,age,...args)
+ };
  const oldSet=bird.setAge.bind(bird),oldStart=bird.start.bind(bird);
  bird.setAge=function(age){oldSet(age===9&&(started||done)?10:age)};
  bird.start=function(name,opts={}){
