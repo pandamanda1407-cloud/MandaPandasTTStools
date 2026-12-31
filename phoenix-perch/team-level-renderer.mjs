@@ -12,7 +12,7 @@ export function withTeamLevelDance(source) {
     .replace("ctx.drawImage(this.juvenile,sx,sy,w,h,left+x*scale,top+y*scale,w*scale,h*scale);","ctx.save();ctx.translate(left,top);ctx.scale(scale,scale);featherFollow(ctx,this.juvenile,sx,sy,w,h,x,y,clip.collar[i][0]/8,clip.collar[i][1]/8,bird.clock,'rest');ctx.restore();")
     .replace("g.translate(-384,-631);\n g.drawImage(image,sx,sy,w,h,dx,dy,w,h);","g.translate(-384,-631);\n if(bird.age>=10&&clip.collar?.[i]&&['dance','levelUp','celebrate','sweeterTogether','yummy2027'].includes(bird.action))featherFollow(g,image,sx,sy,w,h,dx,dy,clip.collar[i][0]/8,clip.collar[i][1]/8,bird.clock,'dance');else g.drawImage(image,sx,sy,w,h,dx,dy,w,h);")
     .replace('mast(g,t);glass(g,t);','mast(g,t);if(window.perchDrop){g.fillStyle=metallic(g,0,3.5);g.fillRect(-3.5,-51,7,100)}g.translate(0,window.perchDrop||0);glass(g,t);')
-    .replace('yearPlaque(g,t);','if(!window.perchDrop)yearPlaque(g,t);')
+    .replace('yearPlaque(g,t);','if(window.perchDrop==null)yearPlaque(g,t);')
     +'\n;window.addEventListener("DOMContentLoaded",'+centralParty.toString()+',{once:true});\n';
   source+='\n'+featherFollow.toString()+'\n';
   if (source.includes('function phoenixTeamLevelDance(')) return source;
@@ -29,12 +29,12 @@ export function withTeamLevelDance(source) {
     .replace(front, match => draw(true) + match) + '\n' + effect;
 }
 
-// The server clock is sampled on the existing, authenticated Studio poll.
+// New Year only. The clock never controls growth or saved age.
 function centralParty(){
  const demo=preview&&parent===window&&new URLSearchParams(location.search).get('midnight')==='2027';
  if(preview&&!demo)return;
  const target=Date.parse('2027-01-01T00:00:00-06:00');
- let offset=0,active=false,started=false,done=false,wasYear=false,eligible=false;
+ let offset=0,active=false,started=false,done=false,wasYear=false;
  let end=target, last=0, seenBefore=false;
  const clock=()=>Date.now()+offset;
  const surface=document.createElement('canvas');
@@ -59,13 +59,24 @@ function centralParty(){
   g.setTransform(n/320,0,0,n/320,0,0);g.clearRect(0,0,320,320);
   if(t<0){
    const s=Math.ceil(-t),drop=Math.max(0,1+t/10);
-   window.perchDrop=drop*104;
+   window.perchDrop=t>=-10?drop*92:null;
    if((bird.red?.draw||bird.action==='trendingFigure')&&typeof drawNewYearBall==='function')drawNewYearBall(g,bird.clock);
    if(t>=-10){
-    const y=73+drop*104;
-    g.beginPath();g.arc(69,y,43,-Math.PI/2,Math.PI*1.5);g.fillStyle='#201136ad';g.fill();
-    g.beginPath();g.arc(69,y,42,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-drop));g.strokeStyle='#fff29e';g.lineWidth=2;g.stroke();
-    label(s,69,y,65+8*((t+10)%1),74)
+    // Keep the digits fixed at the base, independent of the glass.
+    const beat=Math.exp(-6*(t+Math.ceil(-t)));
+    g.save();g.translate(69,259);
+    const gradient=(a,b,c)=>{const p=g.createLinearGradient(0,-29,0,29);p.addColorStop(0,a);p.addColorStop(.52,b);p.addColorStop(1,c);return p};
+    function rim(w,h,fill){
+     g.beginPath();g.moveTo(-w+10,-h);g.lineTo(w-10,-h);g.lineTo(w,-h+10);g.lineTo(w,h-10);g.lineTo(w-10,h);g.lineTo(-w+10,h);g.lineTo(-w,h-10);g.lineTo(-w,-h+10);g.closePath();g.fillStyle=fill;g.fill()
+    }
+    g.shadowColor='#ffbb52';g.shadowBlur=10+12*beat;
+    rim(54,30,'#351832');g.shadowBlur=0;
+    rim(52,28,gradient('#fff8ce','#de9143','#fff3ad'));
+    rim(49,25,gradient('#58306f','#231138','#3d1749'));
+    for(const sign of [-1,1]){
+     g.save();g.translate(39*sign,0);g.rotate(Math.PI/4);g.fillStyle='#ffe3a1';g.fillRect(-3,-3,6,6);g.restore()
+    }
+    label(String(s),0,2,44+3*beat,60);g.restore()
    }else{
     const value=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':');
     g.beginPath();g.roundRect(4,175,130,34,10);g.fillStyle='#28143bf7';g.fill();g.lineWidth=2;g.strokeStyle='#ffd579';g.stroke();
@@ -93,31 +104,30 @@ function centralParty(){
   }
   if(t<5||t>24){
    label('HAPPY NEW YEAR',160,262,22,280);label('2027',160,295,46,235)
-  }else if(t>12.9)label('HAPPY 10TH BIRTHDAY, BIG RED!',160,304,21,292);
+  }
   g.globalAlpha=1
  }
  function tick(){
   const t=(clock()-end)/1000;
   if(t>=32){
-   if(!bird.tenParty&&bird.age===9){changeAge(10);bird.start('watch')}
    if(active)bird.newYear=wasYear;
    surface.remove();done=true;return
   }
-  if(t>=-12&&eligible&&!bird.midnightReady&&bird.milestone&&typeof prepareRunway==='function'&&typeof redAction==='function'){
+  if(t>=-12&&t<0&&!bird.midnightReady&&bird.milestone&&typeof preparePartySpecs==='function'&&typeof prepareStar==='function'){
    bird.midnightReady=true;
-   const next={age:10,milestone:bird.milestone};
-   const cake=prepareRunway(next),dance=redAction(next,'dance');
-   for(const frame of [cake.image,cake.finale,dance?.image])frame?.decode?.().catch(()=>{});
+   const next={age:bird.age,milestone:bird.milestone,propImages:bird.propImages};
+   const specs=preparePartySpecs(next),star=prepareStar(next);
+   for(const frame of [specs.image,specs.glasses,star.image])frame?.decode?.().catch(()=>{});
   }
   if(!active){wasYear=bird.newYear;active=true;document.body.append(surface)}
   if(t<0){seenBefore=true;bird.newYear=true}
   else if(!started){
-   started=true;window.perchDrop=0;bird.newYear=false;
-   for(const item of bird.queue)if(item.age===9)item.age=10;
-   if(eligible&&bird.age===9&&!bird.tenParty&&(seenBefore||t<2)){
-    bird.busy=true;bird.start('grow',{age:10});
-    bird.queue.unshift({name:'sweeterTogether',count:1,age:10},{name:'dance',count:1,age:10});
-   }else if(bird.age===9&&!bird.tenParty){changeAge(10);bird.start('watch')}
+   started=true;window.perchDrop=null;bird.newYear=false;
+   if(seenBefore||t<2){
+    bird.busy=true;
+    bird.start('partyhead2027');
+    bird.queue.unshift({name:'grandestAdventure',count:1},{name:'dance',count:1})
+   }
    bird.start('fireworks')
   }
   if(t>=14&&!bird.midnightStars){bird.midnightStars=true;bird.start('starFall')}
@@ -128,9 +138,9 @@ function centralParty(){
  }
 
  if(demo){
-  document.title='Big Red • Midnight rehearsal';
+  document.title='Big Red • 2027 New Year rehearsal';
   document.body.style.background='radial-gradient(ellipse at center,#482652,#100b22 75%)';
-  eligible=true;end=clock()+15000;requestAnimationFrame(tick);return
+  end=clock()+15000;requestAnimationFrame(tick);return
  }
  // Date is an absolute instant. Only correct significant local clock skew.
  async function calibrate(){
@@ -145,22 +155,9 @@ function centralParty(){
   if(clock()<end-15000)setTimeout(calibrate,60000)
  }
  calibrate();
- const enqueue=bird.enqueue?.bind(bird);
- bird.enqueue=function(name,age,...args){
-  if(name==='grow'&&age===10&&(started||done)&&(this.age===10||this.tenParty))return;
-  return enqueue(name,age,...args)
- };
- const oldSet=bird.setAge.bind(bird),oldStart=bird.start.bind(bird);
- bird.setAge=function(age){oldSet(age===9&&(started||done)?10:age)};
- bird.start=function(name,opts={}){
-  if(this.tenParty&&name==='watch'&&this.t<this.end-.15&&this.busy===false){this.busy=true;return}
-  if((started||done)&&opts.age===9)opts.age=10;
-  return oldStart(name,opts)
- };
  function ready(){
   if(!bird.age)return setTimeout(ready,100);
-  eligible=bird.age===9;
-  if(bird.age>=9)tick()
+  tick()
  }
  ready()
 }
