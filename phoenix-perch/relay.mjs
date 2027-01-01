@@ -266,6 +266,35 @@ async function frameBytes(req) {
 
 // LIVE Studio cannot sign into the owner dashboard. Only explicit read-only
 // overlay resources and the protected frame-report endpoint use the relay.
+// Only adapt the legacy pearl plaque. Future birthday designs pass through unchanged.
+function slimBirthdayCounter(html) {
+  const start = html.indexOf(' if(plate.naturalWidth)');
+  const end = html.indexOf(' g.restore()',start);
+  if(start<0 || end<start || !html.slice(start,end).includes('500 Super Pops') ||
+      !html.includes('pearl-counter.png')) return html;
+  return html.slice(0,start).replace(/^const plate=.*pearl-counter\.png'.*$/m,'') +
+    ` const progress=done?500:n%500
+ const rainbow=g.createLinearGradient(120,0,880,0)
+ colors.forEach((c,i)=>rainbow.addColorStop(i/9,c))
+ const end=120+760*progress/500
+ line(120,994,880,994,48,'#200e28')
+ line(120,994,880,994,35,rainbow)
+ line(120,994,880,994,24,'#321e40')
+ if(progress){
+  line(120,994,end,994,27,rainbow)
+  line(120,987,end,987,6,'#ffffff88')
+  glint(end,994,24+5*Math.sin(t*5))
+ }
+ for(let i=0;i<5;i++)glint(136+i*182,988,20*Math.max(0,Math.sin(t*2.7+i*4))**8)
+ const label=progress+'/500 Super Pops'
+ g.font='900 103px "Arial Black",Arial,sans-serif'
+ g.textAlign='center';g.lineJoin='round'
+ g.strokeStyle='#180c20';g.lineWidth=22
+ g.strokeText(label,500,1128,930)
+ g.fillStyle='#fff';g.fillText(label,500,1128,930)
+` + html.slice(end);
+}
+
 async function overlayProxy(req, res, site, siteToken, fetcher, hearts) {
   if (!req.url?.startsWith('/') || req.url.startsWith('//')) return respond(res, 404);
   const url = new URL(req.url, 'http://local.invalid');
@@ -282,7 +311,8 @@ async function overlayProxy(req, res, site, siteToken, fetcher, hearts) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
   const extend=url.pathname==='/motion.js'||url.pathname==='/scene.js';
-  if (isRead && !isLive && !extend) for (const name of ['range','if-none-match','if-modified-since']) {
+  const birthday = url.pathname==='/overlay' && url.searchParams.get('cake')==='10';
+  if (isRead && !isLive && !extend && !birthday) for (const name of ['range','if-none-match','if-modified-since']) {
     if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
   }
   let body;
@@ -319,6 +349,11 @@ async function overlayProxy(req, res, site, siteToken, fetcher, hearts) {
       pass['content-length'] = result.headers.get('content-length');
     }
     if (isLive && result.ok) hearts.headers(req.headers['x-perch-reporter'],pass);
+    if (birthday && result.status === 200 && pass['content-type']?.startsWith('text/html')) {
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+      return res.end(req.method==='HEAD' ? undefined : slimBirthdayCounter(await result.text()));
+    }
     if (extend && result.status === 200) {
       // Upstream validators and byte ranges describe the original script.
       const motionHeaders = {'Content-Type':'text/javascript; charset=utf-8',
