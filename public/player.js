@@ -29,6 +29,8 @@ const effectSound=k=>k+'.mp3'+((k==='boba'||k==='flash')?'?v=swat7':'');
 function createPlayer(canvas,onSound,onEnd){
  const ctx=canvas.getContext('2d',{alpha:true}), images={}, sounds={};
  let frame=0,playing='',session=0;
+ // A separate download keeps the other effects ready even on a slow source.
+ const puffer=new Image();puffer.onload=()=>{images['puffer.webp']=puffer};puffer.src='puffer.webp?v=blue1';
  const preload=Promise.all(['boba.webp','boba-lift.webp','boba-face.webp','water.webp','water-light.webp'].map(name=>new Promise((ok,fail)=>{
     const pic=new Image();pic.onload=()=>{images[name]=pic;ok()};pic.onerror=fail;pic.src=name+(name.startsWith('boba')?'?v=swat7':'')
  }))).then(()=>{fx.glass.prepare()});

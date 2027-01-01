@@ -35,7 +35,7 @@
     for(const [u,width,a,phi] of shafts){
       const x=u+7*sin(t*.69+phi),dx=(x-127)*.54-75+24*sin(t*.62);
       const b=c.createLinearGradient(x,y,x+dx,y+650);
-      b.addColorStop(0,'rgba(167,252,255,'+a*.19+')');b.addColorStop(.75,'rgba(143,246,255,0)');
+      b.addColorStop(0,'rgba(138,228,255,'+a*.20+')');b.addColorStop(.75,'rgba(110,216,255,0)');
       c.fillStyle=b;
       for(let k=0;k<5;k++){
         const l=width*(.15*k-.34)-k*.26, r=width-l;
@@ -81,6 +81,23 @@
     c.drawImage(img,sx,sy,hinge+5,sh,-hinge,-sh/2,hinge+5,sh);
     c.restore();
     c.drawImage(img,sx+hinge,sy,sw-hinge,sh,0,-sh/2,sw-hinge,sh);
+    c.restore();
+  }
+  function puffer(c,img,t){
+    if (!img || t<2.5 || t>=10) return;
+    // The puffer sculls forward, easing to a hover on its turn.
+    const u=(t-2.5)/7.5;
+    const p=u-.15*(sin(TAU*(u-.45))+sin(TAU*.45));
+    const x=646-752*p,y=135+12*sin(1.93*(t-5.9))+3*sin(3.7*t);
+    // 12 frames for swimming, 24 for turning and 12 for hovering head on.
+    const f=Math.floor((t-2.5)*24);
+    const i=f<48?f%12:f<72?12+f-48:f<96?36+f%12:f<120?36-(f-96):(120-f%12)%12;
+    const approach=ease((t-4.2)/1.58)*(1-ease((t-6.2)/1.58));
+    const side=164+21*approach;
+    c.save();c.translate(x,y);
+    c.rotate(-.062*cos(1.93*(t-5.9))+.024*sin(4.1*t));
+    c.globalAlpha=.98;
+    c.drawImage(img,288*(i%8),288*Math.floor(i/8),288,288,-side/2,-side/2,side,side);
     c.restore();
   }
   function jelly(c,img,t){
@@ -140,13 +157,13 @@
     c.save(); c.scale(w/W,h/H);
     const surface=y>-26;
     if(surface) {
-      band(c,back,z,'rgba(87,202,242,.22)'); line(c,back);
+      band(c,back,z,'rgba(48,165,251,.29)'); line(c,back);
       c.strokeStyle='rgba(212,254,255,.51)'; c.lineWidth=1.2;c.stroke();
     }
     c.save();line(c,z); c.lineTo(W,H);c.lineTo(0,H);c.closePath();c.clip();
     const g=c.createLinearGradient(0,y-27,0,max(y+52,H));
-    g.addColorStop(0,'rgba(68,222,255,.15)');g.addColorStop(.3,'rgba(6,165,230,.15)');
-    g.addColorStop(.74,'rgba(0,124,202,.17)');g.addColorStop(1,'rgba(0,86,180,.19)');
+    g.addColorStop(0,'rgba(33,185,255,.255)');g.addColorStop(.3,'rgba(5,123,255,.27)');
+    g.addColorStop(.74,'rgba(0,86,232,.30)');g.addColorStop(1,'rgba(0,54,189,.325)');
     c.fillStyle=g;c.fillRect(0,0,W,H);
     shimmer(c,caustic,t,y-27);
     c.fillStyle='rgba(176,243,255,.44)';
@@ -157,6 +174,7 @@
     }
     c.fill();
     if(a){jelly(c,a,t);for(let i=0;i<3;i++)fish(c,a,t,swimmers[i],i)}
+    puffer(c,assets['puffer.webp'],t);
     for(const [x0,y0,v,p,r] of air) {
       const x=x0+10*sin(2.43*t+p)+5*cos(t*.64+p),dy=1090-((v*t+y0)%1130);
       if(dy<y-30||dy>970) continue;
