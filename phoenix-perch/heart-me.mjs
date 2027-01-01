@@ -312,14 +312,15 @@ function showBirthdayCake(initial){
  document.title='Super Pop Birthday Goal';
  const demo=new URLSearchParams(location.search).get('rehearsal')==='1';
  const colors={
-  cake:['#b31753','#fa5280','#ffacaf','#ff7793','#ce255e','#88103f'],
-  cream:['#ffa594','#fff7d5','#fffdf1','#ffdfbc','#ff9c95'],
+  cake:['#550900','#a70d06','#e42b0d','#bc1203','#850900','#490700'],
+  vanilla:['#b57731','#f6d592','#fff7da','#fff0c4','#e5b56a','#ad712d'],
+  cream:['#d59e52','#fff7d5','#fffdf1','#fff4d2','#dca963'],
   gold:['#a94f19','#ffbd40','#fffbb9','#ffac24','#fffecd','#ac5718'],
   rim:['#fffada','#ffc054','#a44412','#ffdd77'],
-  glaze:['#fffaf3','#fff2c9','#ffb297'],
-  berry:['#940027','#ff3044','#ff7980','#eb092d','#a40032'],
-  panel:['#702646','#421638','#25102e'],
-  wax:['#bc3951','#fff1dc','#ffac86','#e7495a']
+  glaze:['#fffaf3','#fff2c9','#e8bf7a'],
+  silk:['#670500','#d61c05','#ff4921','#b31000','#680300'],
+  panel:['#45231a','#2b1510','#170d08'],
+  wax:['#6a0600','#d71600','#ff5522','#a30900']
  };
  const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
  const grad=Object.entries(colors).map(([id,cs])=>`<linearGradient id="${id}" ${['rim','glaze','panel'].includes(id)?'x2="0" y2="1"':''}>${cs.map((c,i)=>`<stop offset="${i/(cs.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`).join('');
@@ -328,16 +329,16 @@ function showBirthdayCake(initial){
  function tier(y,r,h){
   const l=280-r,u=280+r;
   return `<g transform="translate(0 ${y})">
-  <path d="M${l} 0H${u}v${h}a${r} 26 0 0 1 -${2*r} 0Z" fill="url(#cake)" stroke="#84163a" stroke-width="3"/>
+  <path d="M${l} 0H${u}v${h}a${r} 26 0 0 1 -${2*r} 0Z" fill="url(#${r===148?'vanilla':'cake'})" stroke="#763511" stroke-width="3"/>
   ${[h-10,h-4].map(k=>`<path d="M${l} ${k}a${r} 26 0 0 0 ${2*r} 0" fill="none" stroke="url(#gold)" stroke-width="4"/>`).join('')}
   ${repeat(7,i=>{
    const x=l+i*2*r/7,w=2*r/7,a=32+19*Math.sin(i*Math.PI/7),b=32+19*Math.sin((i+1)*Math.PI/7);
-   return `<path d="M${x} ${a}q${w/2} 39 ${w} ${b-a}" fill="none" stroke="#ffe08d" stroke-width="3"/>`+pearl(x,a+3,5)
+   return `<path d="M${x} ${a}q${w/2} 39 ${w} ${b-a}" fill="none" stroke="url(#gold)" stroke-width="4"/>`+pearl(x,a+3,5)
   })}
   <path d="M${l} 0 Q280 -55 ${u} 0 v19 ${repeat(14,i=>{
    const w=r/7,k=9+14*Math.abs(Math.sin(i*7)),a=19+22*Math.sin((i+1)*Math.PI/14);
    return `Q${u-w*(i+.5)} ${a+k} ${u-w*(i+1)} ${a}`
-  })}Z" fill="url(#glaze)" stroke="#ed9075" stroke-width="2"/>
+  })}Z" fill="url(#glaze)" stroke="#c19043" stroke-width="2"/>
   <ellipse cx="280" cy="0" rx="${r}" ry="25" fill="url(#cream)"/>
   ${repeat(23,i=>use('puff',280-(r-6)*Math.cos(Math.PI*i/22),19*Math.sin(Math.PI*i/22),r/188))}
   </g>`
@@ -345,7 +346,7 @@ function showBirthdayCake(initial){
  const candles=repeat(10,i=>{
   const x=154+28*i,y=122-17*Math.pow((i-4.5)/4.5,2),h=68-(i%2)*10;
   return `<g transform="translate(${x},${y-h})">
-   <rect x="-9" width="18" height="${h}" fill="url(#${i%2?'gold':'wax'})" rx="5" stroke="#9f3944" stroke-width="2"/>
+   <rect x="-9" width="18" height="${h}" fill="url(#${i%2?'gold':'wax'})" rx="5" stroke="#803111" stroke-width="2"/>
    ${repeat(3,j=>`<path d="M-8 ${16+j*17}l16 -10" stroke="#fffbea" stroke-width="6"/>`)}
    <ellipse rx="9" ry="3" fill="#fff7db"/><path d="M0 0l-1 -9" stroke="#652f35" stroke-width="3"/>
    <g class="fire" style="display:none;animation-delay:-${i*.23}s"><circle cy="-20" r="34" fill="url(#halo)"/><path d="M0 -6Q-19 -9 2 -35Q19 -9 0 -6" fill="#ff9016" stroke="#ffcf47" stroke-width="2"/><path d="M0 -6Q-9 -9 1 -24Q10 -9 0 -6" fill="#fffad2"/></g></g>`
@@ -355,27 +356,34 @@ function showBirthdayCake(initial){
  <defs>${grad}
  <radialGradient id="halo"><stop stop-color="#ffbf05"/><stop offset="1" stop-color="#ffba00" stop-opacity="0"/></radialGradient>
  <radialGradient id="pearl" cx=".35" cy=".25" r=".75"><stop stop-color="white"/><stop offset=".45" stop-color="#ffdc66"/><stop offset="1" stop-color="#a84c10"/></radialGradient>
- <g id="puff"><path d="M-19 5Q-18 -7 -5 -9Q0 -10 3 -17Q9 -13 10 -9C31 4 14 13 0 12Q-20 12 -19 5" fill="url(#cream)" stroke="#f29985" stroke-width="1.4"/><path d="M-12 6Q-14 -1 4 -11Q-6 1 -4 9M5 9Q10 2 7 -7Q17 4 5 9" fill="#fffdf2"/></g>
- <g id="fruit"><path d="M-21 -12Q-16 -33 0 -21Q20 -31 22 -9Q21 13 0 26Q-20 13 -21 -12" fill="url(#berry)" stroke="#b11331" stroke-width="2"/>
- ${repeat(12,i=>`<ellipse cx="${(i%3-1)*(13-Math.floor(i/3)*2)}" cy="${Math.floor(i/3)*9-11}" rx="1.3" ry="2.4" fill="#ffe19a"/>`)}
- <path d="M0 -20Q-13 -36 -24 -26L-10 -20L-21 -14L-5 -15L1 -8L7 -17L21 -13L12 -22L21 -30L5 -26L-1 -37Z" fill="#338450" stroke="#245e3d" stroke-width="1.5"/></g>
+ <g id="puff"><path d="M-19 5Q-18 -7 -5 -9Q0 -10 3 -17Q9 -13 10 -9C31 4 14 13 0 12Q-20 12 -19 5" fill="url(#cream)" stroke="#d4a352" stroke-width="1.4"/><path d="M-12 6Q-14 -1 4 -11Q-6 1 -4 9M5 9Q10 2 7 -7Q17 4 5 9" fill="#fffdf2"/></g>
+ <g id="bow">
+ <g id="loop">
+ <path d="M0 0Q-18 29 -62 42L-41 48L-42 67Q-10 47 6 5Z" fill="url(#silk)" stroke="#750f00" stroke-width="2"/>
+ <path d="M-4 0C-39 -30 -72 -47 -75 -20Q-80 6 -72 20C-64 34 -30 11 -4 8Z" fill="url(#silk)" stroke="#760c00" stroke-width="2.5"/>
+ <path d="M-10 4Q-67 -24 -70 9Q-70 28 -10 4" fill="#710700"/>
+ <path d="M-14 1Q-47 -21 -65 -23Q-45 -25 -14 1" fill="#ff9c4c"/>
+ <path d="M-13 5Q-43 7 -62 18Q-44 17 -13 5" fill="#dc2204"/>
+ </g><use href="#loop" transform="scale(-1 1)"/>
+ <rect x="-14" y="-14" width="28" height="32" rx="9" fill="url(#silk)" stroke="#810700" stroke-width="2"/>
+ ${pearl(0,2,8)}</g>
  <path id="star" d="M0 -25Q3 -3 19 0Q3 3 0 25Q-3 3 -19 0Q-3 -3 0 -25" fill="#fff1ad" stroke="#ffaf39" stroke-width="2"/>
  </defs>
  ${[[61,111,1],[92,57,.55],[486,78,.9],[521,163,.6],[40,219,.5],[503,300,.7],[41,317,.82]].map(([x,y,s],i)=>`<g transform="translate(${x} ${y})"><g class="shine" style="animation-delay:-${i*.55}s">${use('star',0,0,s)}</g></g>`).join('')}
- <ellipse cx="280" cy="341" rx="231" ry="34" fill="url(#rim)" stroke="#872547" stroke-width="4"/>
+ <ellipse cx="280" cy="341" rx="231" ry="34" fill="url(#rim)" stroke="#743410" stroke-width="4"/>
  <ellipse cx="280" cy="334" rx="227" ry="30" fill="url(#gold)"/>
  ${tier(230,197,95)}${tier(108,148,96)}${candles}
  ${repeat(11,i=>use('puff',144+27.2*i,114+21*Math.sin(Math.PI*i/10),.81))}
  ${repeat(15,i=>use('puff',93+26.7*i,222+21*Math.sin(Math.PI*i/14),1.01))}
- ${repeat(7,i=>use('fruit',103+59*i,210+25*Math.sin(Math.PI*i/6),i===0||i===6?1.14:.83,(i-3)*9))}
+ ${use("bow",280,235,.87)}
  ${repeat(27,i=>pearl(85+15*i,323+25*Math.sin(Math.PI*i/26),6))}
- ${[1,-1].map(k=>use('puff',280+k*188,328,1.4)+use('fruit',280+k*170,320,1.15,k*24)).join('')}
- <rect x="12" y="360" width="536" height="140" rx="46" fill="url(#rim)" stroke="#5d1c37" stroke-width="4"/>
+
+ <rect x="12" y="360" width="536" height="140" rx="46" fill="url(#rim)" stroke="#562209" stroke-width="4"/>
  <rect x="19" y="367" width="522" height="126" rx="40" fill="url(#panel)" stroke="#ffefa4" stroke-width="2"/>
  <g text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="900">
  <text x="280" y="410" font-size="37" fill="#fff7e7" textLength="463" lengthAdjust="spacingAndGlyphs">Super Pop Birthday Goal</text>
  <text id="amount" x="280" y="463" font-size="54" fill="#ffdc81">… / 5,000</text></g>
- ${repeat(10,i=>`<rect x="${65+i*43}" y="475" width="39" height="9" rx="4" fill="#743559"/><rect class="bar" x="${65+i*43}" y="475" width="0" height="9" rx="4" fill="url(#rim)"/>`)}
+ ${repeat(10,i=>`<rect x="${65+i*43}" y="475" width="39" height="9" rx="4" fill="#754828"/><rect class="bar" x="${65+i*43}" y="475" width="0" height="9" rx="4" fill="url(#rim)"/>`)}
  </svg>`;
  let last=-1;
  function draw(n){
