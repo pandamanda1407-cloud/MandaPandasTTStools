@@ -92,3 +92,4 @@ canvas{display:block;width:100%;height:100%}
 #audioDownload{color:var(--accent);text-underline-offset:3px}
 article:last-child .banner{background-image:url(boba-card.webp);background-size:cover;background-position:50% 50%}
 #useBackup[hidden]{display:none}
+.receipt{font-size:13px;color:var(--accent);margin:8px 0 -2px;line-height:1.5}

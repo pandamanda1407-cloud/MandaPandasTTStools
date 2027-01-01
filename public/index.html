@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Screen Sabotage</title><link rel="icon" href="logo.svg">
-<link href="style.css?v=gold2" rel="stylesheet">
-<script src="player.js?v=gold2" defer></script><script src="glass.js" defer></script><script src="water.js" defer></script><script src="boba.js?v=gold2" defer></script><script src="desk.js?v=gold2" defer></script></head>
+<link href="style.css?v=swat7" rel="stylesheet">
+<script src="player.js?v=swat7" defer></script><script src="glass.js" defer></script><script src="water.js" defer></script><script src="boba.js?v=swat7" defer></script><script src="desk.js?v=swat7" defer></script></head>
 <body>
 <header><div class="wrap bar">
   <div class="brand"><img alt="" width="41" height="41" src="logo.svg"><h1>Screen <i>Sabotage</i></h1></div>
@@ -32,8 +32,9 @@
  </ol>
  <div class="linkrow"><input readonly id="studioURL" aria-label="Studio link"><button class="primary" id="copyStudio"><span data-icon="copy"></span>Copy link</button></div>
  <ol start="2"><li>Fit it to the full <strong>1080 × 1920</strong> scene, above your camera and game. Enable source audio.</li><li>When this dashboard says <strong>Studio connected</strong>, try Send live before your stream. The source stays clear between effects.</li></ol>
+ <p id="sourceInfo" class="muted" aria-live="polite"></p>
  <h3>Connect gifts</h3>
- <p>Choose a gift in TikOps, add a webhook action and paste the matching link from the effect card. Both GET and POST work. Use one request per gift event.</p>
+ <p>Choose a gift in TikOps, add a webhook action and paste the matching link from the effect card. Both GET and POST work. Use one request per gift event. A timestamp on the card confirms when the webhook arrived.</p>
  <p class="muted">Keep your dashboard and webhook links private. Only the Studio link goes in your scene.</p>
 </dialog>
 <dialog id="assign"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
@@ -50,7 +51,7 @@
  <div class="previewFoot"><button id="replay"><span data-icon="repeat"></span>Replay</button><span id="note">Sample scene</span></div>
 </dialog>
 <dialog id="confirmFlash"><h2>Send Flashbang live?</h2>
- <p>Viewers will see a bright, full-screen flash and hear a pop followed by ringing. A 20-second cooldown follows each flash.</p>
+ <p>Viewers will see one bright flash. The white fade and ringing last seven seconds. A 20-second cooldown follows each flash.</p>
  <div class="end"><button id="back">Cancel</button><button class="primary" id="confirm">Send live</button></div>
 </dialog>
 <div id="message" role="status" hidden></div>

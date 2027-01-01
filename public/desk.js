@@ -78,12 +78,12 @@ function setVolume(k,v){
 kinds.forEach((k,i)=>{
  const el=document.createElement('article'),t=titles[k];
  el.innerHTML='<div class="banner" style="--pos:'+([.28,33.42,66.58,99.72][i])+'%"><h3>'+t+'</h3><span class="duration">'+icon('clock')+duration[k]+' sec</span></div>'+
- '<div class="options"><div class="giftrow"><button class="plain gift" aria-label="Edit '+t+' gift">'+icon('gift')+'<span></span>'+icon('edit')+'</button><button class="plain copy" aria-label="Copy '+t+' webhook">'+icon('link')+'Copy webhook</button></div>'+
+ '<div class="options"><div class="giftrow"><button class="plain gift" aria-label="Edit '+t+' gift">'+icon('gift')+'<span></span>'+icon('edit')+'</button><button class="plain copy" aria-label="Copy '+t+' webhook">'+icon('link')+'Copy webhook</button></div><div class="receipt" hidden></div>'+
  '<div class="actions"><div class="volume"><button class="plain speaker"></button><input aria-label="'+t+' volume" type="range" min="0" max="100"><output></output></div>'+
  '<button class="preview" aria-label="Preview '+t+'">'+icon('play')+'Preview</button>'+
  '<button class="primary send" aria-label="Send '+t+' live">'+icon('send')+'<span>Send live</span></button></div></div>';
  $('#grid').append(el);
- const q=s=>el.querySelector(s),r=cards[k]={el,input:q('input'),out:q('output'),speaker:q('.speaker'),gift:q('.gift'),send:q('.send')};
+ const q=s=>el.querySelector(s),r=cards[k]={el,receipt:q('.receipt'),input:q('input'),out:q('output'),speaker:q('.speaker'),gift:q('.gift'),send:q('.send')};
  r.input.oninput=()=>setVolume(k,+r.input.value);
  r.speaker.onclick=()=>setVolume(k,volumes[k]?0:stored[k]||defaultVol[k]);
  r.gift.onclick=()=>showGift(k);q('.copy').onclick=async()=>{if(owner()&&await copy(hook(k),t+' webhook')===false)showGift(k)};
@@ -112,29 +112,14 @@ function stopFallback(){
   if(fallback.source){try{fallback.source.stop()}catch{}}
   fallback.source=null
 }
-// A browser tab and a live capture can both report to the same read-only feed.
-const reports={last:'',changes:[],played:0,blocked:0};
-function mixedAudio(s){
-  if(!s.connected){reports.changes=[];reports.last='';reports.played=reports.blocked=0;return false}
-  const now=performance.now();
-  const a=s.sound;
-  if(a==='ok'||a==='blocked'){
-    if(a==='ok')reports.played=now;else reports.blocked=now;
-    if(reports.last&&reports.last!==a)reports.changes.push(now);
-    reports.last=a;
-  }
-  reports.changes=reports.changes.filter(when=>now-when<26000);
-  return reports.changes.length>=2&&now-Math.min(reports.played,reports.blocked)<16000
-}
 function backupState(s){
-  const mixed=mixedAudio(s);
-  if(mixed&&!fallback.on){
-    $('#backup').hidden=false;
-    $('#useBackup').hidden=true;
-    $('#reason').textContent='Audio reports disagree. Check for a second copy of the Studio link. Close extra capture tabs and keep this dashboard open.';
-    return
-  }
-  $('#useBackup').hidden=false;
+  const list=s.audioSources||[];
+  const host=s.audioHost==='studio'?'Studio':s.audioHost==='mobile'?'Mobile browser':'Browser';
+  const info=$('#sourceInfo');
+  const audioHelp=s.sound==='ok'?' accepted audio playback.':s.sound==='unknown'?' is waiting for an audio check.':s.sound==='error'?' could not load audio.':' blocked playback.';
+  const extra=list.length>1?' Other copies stay silent.':'';
+  info.textContent=s.connected?host+audioHelp+extra:'Waiting for a Studio source.';
+  if(s.refreshNeeded)info.textContent+=' Refresh your existing source once for the new animation and timing.';
   const blocked=s.connected&&(s.sound==='blocked'||s.sound==='error');
   $('#backup').hidden=!blocked;
   if(!blocked){if(fallback.on)stopFallback();fallback.on=false;return}
@@ -180,6 +165,13 @@ function render(s){
  $('#now').textContent=(active?titles[active.kind]+' playing':'')+(s.queue.length>1?' · '+(s.queue.length-1)+' queued':'');
  for(const k of kinds){
    const r=cards[k],gift=s.settings[k]?.gift??(k==='water'?'Glowing Jellyfish':'');
+   const received=s.receipts?.[k];
+   r.receipt.hidden=!received;
+   if(received){
+     const when=new Date(received);
+     const today=new Date(s.now).toDateString()===when.toDateString();
+     r.receipt.textContent='Webhook received '+(today?'':when.toLocaleDateString()+' ')+when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+   }
    r.gift.querySelector('span').textContent=gift||'Assign gift';r.gift.title=gift||'Assign gift';r.gift.classList.toggle('chosen',!!gift);
    if(!dirty[k]&&r.input!==document.activeElement)displayVolume(k,s.settings[k]?.volume??defaultVol[k]);
    const lock=k==='flash'&&(s.cool>0||s.queue.length>0);
@@ -187,7 +179,7 @@ function render(s){
    r.el.classList.toggle('active',active?.kind===k);
  }
  backupState(s);
- if(priv)warn()
+ if(priv)warn(s.refreshNeeded?'Refresh your existing Studio source once to load the new Boba and 7-second Flashbang. Your link stays the same.':'')
 }
 let serial=0;
 async function mutate(data){

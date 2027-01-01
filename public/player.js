@@ -1,19 +1,19 @@
 'use strict';
 const API='https://manda-sabotage-events.pandamanda1407.chatgpt.site/v1/';
 const titles={flash:'Flashbang',glass:'Screen Shatter',water:'Underwater Takeover',boba:'Boba Attack'};
-const duration={flash:4,glass:5,water:15,boba:8}, defaultVol={flash:35,glass:55,water:65,boba:65};
+const duration={flash:7,glass:5,water:15,boba:8}, defaultVol={flash:35,glass:55,water:65,boba:65};
 const key=location.hash.slice(1);
 const kinds=Object.keys(titles);
 window.fx={};
 fx.flash=(ctx,t,w,h)=>{
   // One continuous exposure. The periphery recovers first.
-  const x=Math.max(0,(t-.12)/3.82);
-  const bloom=Math.pow(1-Math.min(x,1),2.9);
+  const x=Math.max(0,(t-.85)/(duration.flash-.85));
+  const bloom=Math.pow(1-Math.min(x,1),1.42)*(1+.46*x);
   if(!bloom)return;
   const g=ctx.createRadialGradient(w*.52,h*.455,0,w*.52,h*.455,Math.hypot(w*.56,h*.56));
-  g.addColorStop(0,'rgba(255,255,255,'+Math.min(.988,bloom*(1.14+x))+')');
+  g.addColorStop(0,'rgba(255,255,255,'+Math.min(.988,bloom*(1.04+.18*x))+')');
   g.addColorStop(.56,'rgba(255,254,249,'+Math.min(.98,bloom)+')');
-  g.addColorStop(1,'rgba(229,240,255,'+bloom*.89+')');
+  g.addColorStop(1,'rgba(229,240,255,'+bloom*(.89-.22*x)+')');
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h)
 };
 async function sync(op,params){
@@ -25,12 +25,12 @@ async function sync(op,params){
    return data;
  }finally{clearTimeout(timer)}
 }
-const effectSound=k=>k+'.mp3'+(k==='boba'?'?v=gold2':'');
+const effectSound=k=>k+'.mp3'+((k==='boba'||k==='flash')?'?v=swat7':'');
 function createPlayer(canvas,onSound,onEnd){
  const ctx=canvas.getContext('2d',{alpha:true}), images={}, sounds={};
  let frame=0,playing='',session=0;
- const preload=Promise.all(['boba.webp','water.webp','water-light.webp'].map(name=>new Promise((ok,fail)=>{
-    const pic=new Image();pic.onload=()=>{images[name]=pic;ok()};pic.onerror=fail;pic.src=name+(name==='boba.webp'?'?v=gold2':'')
+ const preload=Promise.all(['boba.webp','boba-lift.webp','boba-face.webp','water.webp','water-light.webp'].map(name=>new Promise((ok,fail)=>{
+    const pic=new Image();pic.onload=()=>{images[name]=pic;ok()};pic.onerror=fail;pic.src=name+(name.startsWith('boba')?'?v=swat7':'')
  }))).then(()=>{fx.glass.prepare()});
  for(const k of kinds){
     const a=new Audio();a.preload='auto';a.src=effectSound(k);sounds[k]=a;
