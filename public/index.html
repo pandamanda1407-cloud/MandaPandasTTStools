@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Screen Sabotage</title><link rel="icon" href="logo.svg">
+<link href="style.css" rel="stylesheet">
+<script src="player.js" defer></script><script src="glass.js" defer></script><script src="water.js" defer></script><script src="boba.js" defer></script><script src="desk.js" defer></script></head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><img alt="" width="41" height="41" src="logo.svg"><h1>Screen <i>Sabotage</i></h1></div>
+  <div class="barTools">
+    <span id="status" role="status"><b></b><span id="state">Connecting</span></span>
+    <button class="primary" id="setup"><span data-icon="monitor"></span>Studio setup</button>
+  </div>
+</div></header>
+<main class="wrap">
+<section class="command">
+ <div class="title"><h2>Effects</h2><span class="badge">4</span></div>
+ <span id="now" aria-live="polite"></span>
+ <button id="halt"><span data-icon="stop"></span>Stop all</button>
+</section>
+<div id="notice" role="status" hidden></div>
+<section id="grid" aria-label="Effect controls"></section>
+<footer><span data-icon="shield"></span><span>Previews play here only. Send live plays on your Studio source.</span></footer>
+</main>
+<dialog id="settings"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
+ <h2>Studio setup</h2>
+ <ol>
+  <li>In TikTok LIVE Studio, add a <strong>Link</strong> source and paste this URL.</li>
+ </ol>
+ <div class="linkrow"><input readonly id="studioURL" aria-label="Studio link"><button class="primary" id="copyStudio"><span data-icon="copy"></span>Copy link</button></div>
+ <ol start="2"><li>Fit it to the full <strong>1080 × 1920</strong> scene, above your camera and game. Enable source audio.</li><li>When this dashboard says <strong>Studio connected</strong>, try Send live before your stream. The source stays clear between effects.</li></ol>
+ <h3>Connect gifts</h3>
+ <p>Choose a gift in TikOps, add a webhook action and paste the matching link from the effect card. Both GET and POST work. Use one request per gift event.</p>
+ <p class="muted">Keep your dashboard and webhook links private. Only the Studio link goes in your scene.</p>
+</dialog>
+<dialog id="assign"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
+ <h2 id="assignTitle">Gift trigger</h2>
+ <form id="edit"><label for="gift">Gift name</label><div class="linkrow"><input autocomplete="off" id="gift" placeholder="Choose later" maxlength="48"><button class="primary">Save</button></div></form>
+ <p>This name is a reminder. To activate the gift, paste this webhook into the gift’s action in TikOps.</p>
+ <div class="linkrow"><input readonly id="hookURL" aria-label="TikOps webhook"><button id="copyHook"><span data-icon="copy"></span>Copy webhook</button></div>
+</dialog>
+<dialog id="preview"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
+ <div class="kicker">PRIVATE PREVIEW</div>
+ <h2 id="previewTitle"></h2>
+ <div id="sample"><canvas width="540" height="960"></canvas></div>
+ <div class="previewFoot"><button id="replay"><span data-icon="repeat"></span>Replay</button><span id="note">Sample scene</span></div>
+</dialog>
+<dialog id="confirmFlash"><h2>Send Flashbang live?</h2>
+ <p>Viewers will see a bright, full-screen flash and hear a pop followed by ringing. A 20-second cooldown follows each flash.</p>
+ <div class="end"><button id="back">Cancel</button><button class="primary" id="confirm">Send live</button></div>
+</dialog>
+<div id="message" role="status" hidden></div>
+</body></html>
