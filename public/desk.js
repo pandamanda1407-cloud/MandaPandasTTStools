@@ -47,7 +47,7 @@ const owner=()=>{if(priv)return true;say(key?'Waiting for the connection.':'Use 
 function showGift(k){
  if(!owner())return;editKind=k;
  $('#assignTitle').textContent=titles[k];$('#gift').value=state.settings[k]?.gift||'';
- $('#hookURL').value=hook(k);modal('#assign')
+ $('#hookURL').value=hook(k);$('#audioDownload').href=k+'.mp3';modal('#assign')
 }
 function showPreview(k){
  if(!preloaded){say('Loading preview. Try again in a moment.');return}
@@ -107,6 +107,46 @@ $('#edit').onsubmit=async e=>{
  }
 };
 $('#halt').onclick=async()=>{if(owner()&&await mutate({command:'stop'}))say('Effects stopped. Queue cleared.')};
+const fallback={ctx:null,clips:{},on:false,last:0,source:null};
+function stopFallback(){
+  if(fallback.source){try{fallback.source.stop()}catch{}}
+  fallback.source=null
+}
+function backupState(s){
+  const blocked=s.connected&&(s.sound==='blocked'||s.sound==='error');
+  $('#backup').hidden=!blocked;
+  if(!blocked){if(fallback.on)stopFallback();fallback.on=false;return}
+  const btn=$('#useBackup');
+  btn.textContent=fallback.on?'Turn off backup':'Play sound here';
+  $('#reason').textContent=fallback.on?'Backup audio is on. Keep this tab open on your streaming PC and include its audio in your mix.':'Source audio is blocked. Click inside the Studio source once, or play sound from this dashboard on your streaming PC.';
+  const job=s.queue.find(j=>j.start<=s.now);
+  if(!fallback.on||!job){if(!s.queue.length)stopFallback();return}
+  const k=job.kind;
+  if(fallback.last!==job.id){
+    stopFallback();fallback.last=job.id;
+    if(s.now-job.start>2500||!fallback.clips[k])return;
+    const ctx=fallback.ctx,source=ctx.createBufferSource(),gain=ctx.createGain();
+    source.buffer=fallback.clips[k];gain.gain.value=volumes[k]/100;
+    source.connect(gain).connect(ctx.destination);fallback.source=source;fallback.gain=gain;
+    source.start()
+  }
+  if(fallback.source)fallback.gain.gain.value=volumes[k]/100
+}
+$('#useBackup').onclick=async()=>{
+ if(fallback.on){stopFallback();fallback.on=false;backupState(state);return}
+ try{
+  $('#useBackup').disabled=true;
+  const ctx=fallback.ctx||new AudioContext();fallback.ctx=ctx;
+  await ctx.resume();
+  await Promise.all(kinds.map(async k=>{
+    if(!fallback.clips[k])fallback.clips[k]=await ctx.decodeAudioData(await (await fetch(k+'.mp3')).arrayBuffer());
+  }))
+  fallback.on=true;fallback.last=state.queue[0]?.id||0;backupState(state);
+  say('Backup audio starts with the next effect.')
+ }catch{say('Audio unavailable. Download the sound from the gift settings.')}
+ finally{$('#useBackup').disabled=false}
+};
+
 function render(s){
  state=s;
  if(s.screen){priv={screen:s.screen,keys:s.keys};$('#studioURL').value=studio()}
@@ -124,8 +164,8 @@ function render(s){
    r.send.disabled=!!lock;r.send.querySelector('span').textContent=lock?s.cool>0?Math.ceil(s.cool/1000)+'s wait':'Busy':'Send live';
    r.el.classList.toggle('active',active?.kind===k);
  }
- if(live&&(s.sound==='blocked'||s.sound==='error'))warn('The Studio source could not play sound. Enable source audio and test again.');
- else if(priv)warn()
+ backupState(s);
+ if(priv)warn()
 }
 let serial=0;
 async function mutate(data){
@@ -148,7 +188,7 @@ async function poll(){
  }catch(e){
    if(n>rev){$('#status').className='lost';$('#state').textContent='Reconnecting';warn('Connection unavailable. Check your private dashboard link. Previews still work here.')}
  }
- setTimeout(poll,document.hidden?4400:state?.queue.length||state?.cool?800:2000)
+ setTimeout(poll,fallback.on?520:document.hidden?4400:state?.queue.length||state?.cool?800:2000)
 }
 render({settings:{},queue:[],connected:false});
 if(key){$('#state').textContent='Connecting';poll()}

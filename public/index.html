@@ -21,8 +21,9 @@
  <button id="halt"><span data-icon="stop"></span>Stop all</button>
 </section>
 <div id="notice" role="status" hidden></div>
+<section id="backup" hidden><span id="reason"></span><button id="useBackup">Play sound here</button></section>
 <section id="grid" aria-label="Effect controls"></section>
-<footer><span data-icon="shield"></span><span>Previews play here only. Send live plays on your Studio source.</span></footer>
+<footer><span data-icon="shield"></span><span>Preview plays in this tab. Send live plays on your Studio source.</span></footer>
 </main>
 <dialog id="settings"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
  <h2>Studio setup</h2>
@@ -40,6 +41,7 @@
  <form id="edit"><label for="gift">Gift name</label><div class="linkrow"><input autocomplete="off" id="gift" placeholder="Choose later" maxlength="48"><button class="primary">Save</button></div></form>
  <p>This name is a reminder. To activate the gift, paste this webhook into the gift’s action in TikOps.</p>
  <div class="linkrow"><input readonly id="hookURL" aria-label="TikOps webhook"><button id="copyHook"><span data-icon="copy"></span>Copy webhook</button></div>
+ <p class="muted"><a id="audioDownload" href="#" download>Download sound for TikOps</a> · Optional. Mute this effect on the dashboard if TikOps plays its sound.</p>
 </dialog>
 <dialog id="preview"><form method="dialog"><button aria-label="Close" class="close" data-icon="close"></button></form>
  <div class="kicker">PRIVATE PREVIEW</div>
