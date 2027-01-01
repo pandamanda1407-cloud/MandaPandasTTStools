@@ -25,14 +25,15 @@ async function sync(op,params){
    return data;
  }finally{clearTimeout(timer)}
 }
+const effectSound=k=>k+'.mp3'+(k==='boba'?'?v=gold2':'');
 function createPlayer(canvas,onSound,onEnd){
  const ctx=canvas.getContext('2d',{alpha:true}), images={}, sounds={};
  let frame=0,playing='',session=0;
  const preload=Promise.all(['boba.webp','water.webp','water-light.webp'].map(name=>new Promise((ok,fail)=>{
-    const pic=new Image();pic.onload=()=>{images[name]=pic;ok()};pic.onerror=fail;pic.src=name
+    const pic=new Image();pic.onload=()=>{images[name]=pic;ok()};pic.onerror=fail;pic.src=name+(name==='boba.webp'?'?v=gold2':'')
  }))).then(()=>{fx.glass.prepare()});
  for(const k of kinds){
-    const a=new Audio();a.preload='auto';a.src=k+'.mp3';sounds[k]=a;
+    const a=new Audio();a.preload='auto';a.src=effectSound(k);sounds[k]=a;
  }
  const clear=()=>ctx.clearRect(0,0,canvas.width,canvas.height)
  const stop=()=>{

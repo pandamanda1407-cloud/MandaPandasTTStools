@@ -47,7 +47,7 @@ const owner=()=>{if(priv)return true;say(key?'Waiting for the connection.':'Use 
 function showGift(k){
  if(!owner())return;editKind=k;
  $('#assignTitle').textContent=titles[k];$('#gift').value=state.settings[k]?.gift||'';
- $('#hookURL').value=hook(k);$('#audioDownload').href=k+'.mp3';modal('#assign')
+ $('#hookURL').value=hook(k);$('#audioDownload').href=effectSound(k);modal('#assign')
 }
 function showPreview(k){
  if(!preloaded){say('Loading preview. Try again in a moment.');return}
@@ -112,13 +112,35 @@ function stopFallback(){
   if(fallback.source){try{fallback.source.stop()}catch{}}
   fallback.source=null
 }
+// A browser tab and a live capture can both report to the same read-only feed.
+const reports={last:'',changes:[],played:0,blocked:0};
+function mixedAudio(s){
+  if(!s.connected){reports.changes=[];reports.last='';reports.played=reports.blocked=0;return false}
+  const now=performance.now();
+  const a=s.sound;
+  if(a==='ok'||a==='blocked'){
+    if(a==='ok')reports.played=now;else reports.blocked=now;
+    if(reports.last&&reports.last!==a)reports.changes.push(now);
+    reports.last=a;
+  }
+  reports.changes=reports.changes.filter(when=>now-when<26000);
+  return reports.changes.length>=2&&now-Math.min(reports.played,reports.blocked)<16000
+}
 function backupState(s){
+  const mixed=mixedAudio(s);
+  if(mixed&&!fallback.on){
+    $('#backup').hidden=false;
+    $('#useBackup').hidden=true;
+    $('#reason').textContent='Audio reports disagree. Check for a second copy of the Studio link. Close extra capture tabs and keep this dashboard open.';
+    return
+  }
+  $('#useBackup').hidden=false;
   const blocked=s.connected&&(s.sound==='blocked'||s.sound==='error');
   $('#backup').hidden=!blocked;
   if(!blocked){if(fallback.on)stopFallback();fallback.on=false;return}
   const btn=$('#useBackup');
   btn.textContent=fallback.on?'Turn off backup':'Play sound here';
-  $('#reason').textContent=fallback.on?'Backup audio is on. Keep this tab open on your streaming PC and include its audio in your mix.':'Source audio is blocked. Click inside the Studio source once, or play sound from this dashboard on your streaming PC.';
+  $('#reason').textContent=fallback.on?'Backup audio is on. Keep this tab open on your streaming PC and include its audio in your mix.':s.sound==='error'?'The source could not load the sound. Refresh the source or play audio here.':'A source blocked automatic sound. Click inside the source once or play sound here on your streaming PC.';
   const job=s.queue.find(j=>j.start<=s.now);
   if(!fallback.on||!job){if(!s.queue.length)stopFallback();return}
   const k=job.kind;
@@ -139,7 +161,7 @@ $('#useBackup').onclick=async()=>{
   const ctx=fallback.ctx||new AudioContext();fallback.ctx=ctx;
   await ctx.resume();
   await Promise.all(kinds.map(async k=>{
-    if(!fallback.clips[k])fallback.clips[k]=await ctx.decodeAudioData(await (await fetch(k+'.mp3')).arrayBuffer());
+    if(!fallback.clips[k])fallback.clips[k]=await ctx.decodeAudioData(await (await fetch(effectSound(k))).arrayBuffer());
   }))
   fallback.on=true;fallback.last=state.queue[0]?.id||0;backupState(state);
   say('Backup audio starts with the next effect.')
