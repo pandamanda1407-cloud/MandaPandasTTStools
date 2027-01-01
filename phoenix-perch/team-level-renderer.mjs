@@ -56,9 +56,11 @@ export function withTeamLevelDance(source) {
 function centralParty(){
  const demo=preview&&parent===window&&new URLSearchParams(location.search).get('midnight')==='2027';
  if(preview&&!demo)return;
- const target=Date.parse('2027-01-01T00:00:00-06:00');
+ // Central, Mountain and Pacific midnight on January 1.
+ const targets=[6,7,8].map(hour=>Date.parse('2027-01-01T0'+hour+':00:00Z'));
+ let index=0;
  let offset=0,active=false,started=false,done=false,wasYear=false;
- let end=target, last=0, seenBefore=false;
+ let end=targets[0], last=0, seenBefore=false;
  const clock=()=>Date.now()+offset;
  const surface=document.createElement('canvas');
  surface.style.cssText='position:absolute;pointer-events:none;z-index:5;display:block';
@@ -131,11 +133,18 @@ function centralParty(){
   g.globalAlpha=1
  }
  function tick(){
-  const t=(clock()-end)/1000;
-  if(t>=32){
+  const now=clock();
+  while(now>=end+32000){
    if(active)bird.newYear=wasYear;
-   surface.remove();done=true;return
+   window.perchDrop=null;
+   if(demo||++index===targets.length){surface.remove();done=true;return}
+   end=targets[index];
+   started=seenBefore=false;
+   bird.midnightReady=bird.midnightStars=bird.midnightFinale=false;
+   g?.clearRect(0,0,surface.width,surface.height);
+   if(active&&end>now+15000)calibrate()
   }
+  const t=(now-end)/1000;
   if(t>=-12&&t<0&&!bird.midnightReady&&bird.milestone&&typeof preparePartySpecs==='function'&&typeof prepareStar==='function'){
    bird.midnightReady=true;
    const next={age:bird.age,milestone:bird.milestone,propImages:bird.propImages};
@@ -177,10 +186,9 @@ function centralParty(){
   }catch{}
   if(clock()<end-15000)setTimeout(calibrate,60000)
  }
- calibrate();
  function ready(){
   if(!bird.age)return setTimeout(ready,100);
-  tick()
+  tick();calibrate()
  }
  ready()
 }
