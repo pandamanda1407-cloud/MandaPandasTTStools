@@ -1,7 +1,79 @@
+import {createConnection} from 'node:net';
+import {createHash} from 'node:crypto';
+
+// Commit the receipt and capped count together, including on relay retries.
+const commit=`
+local n=tonumber(redis.call('GET',KEYS[1]) or '0')
+local finished=redis.call('GET',KEYS[3]) or '0'
+if n<tonumber(ARGV[1]) then
+ n=tonumber(ARGV[1])
+ finished=ARGV[2]
+end
+for i=3,#ARGV,2 do
+ if n<5000 and redis.call('SADD',KEYS[2],ARGV[i])==1 then
+  n=math.min(5000,n+tonumber(ARGV[i+1]))
+  if n==5000 then finished=redis.call('TIME')[1] end
+ end
+end
+redis.call('MSET',KEYS[1],n,KEYS[3],finished)
+return tostring(n)..':'..finished
+`;
+function birthdayStore(args){
+ const fields=['EVAL',commit,'3','bigred10:total','bigred10:receipts','bigred10:finished',...args].map(String);
+ const packet='*'+fields.length+'\r\n'+fields.map(s=>'$'+Buffer.byteLength(s)+'\r\n'+s+'\r\n').join('');
+ return new Promise((resolve,reject)=>{
+  const socket=createConnection({host:process.env.BIRTHDAY_STORE_HOST,port:6379});
+  const timer=setTimeout(()=>socket.destroy(Error('timeout')),4500);
+  let reply='';
+  socket.on('connect',()=>socket.write(packet));
+  socket.on('error',reject);
+  socket.on('close',()=>{clearTimeout(timer);reject(Error('closed'))});
+  socket.on('data',chunk=>{
+   reply+=chunk;
+   if(reply.startsWith('-'))return socket.destroy(Error('store error'));
+   const m=reply.match(/^\$\d+\r\n(\d+):(\d+)\r\n$/);
+   if(m){resolve(m[1]+':'+m[2]);socket.destroy()}
+  })
+ })
+}
+function birthdayLedger(write=birthdayStore){
+ let value='',busy=false,retry=false;
+ const pending=new Map();
+ async function flush(){
+  if(busy||retry)return;
+  busy=true;
+  try{
+   do{
+    const batch=[...pending.entries()].slice(0,128);
+    const next=await write([...(value||'0:0').split(':'),...batch.flat()]);
+    if(next!==value)console.log('Birthday saved',next.split(':')[0]);
+    value=next;
+    for(const [key] of batch)pending.delete(key)
+   }while(pending.size)
+  }catch{
+   if(!retry)console.log('Birthday store retry');
+   retry=true;setTimeout(()=>{retry=false;void flush()},10000).unref()
+  }finally{busy=false}
+ }
+ void flush();
+ setInterval(flush,60000).unref();
+ return {
+  current:()=>value,
+  add(e){
+   const key=e.transaction||e.deliveryId,amount=Number(e.count??1);
+   if(!key||value.startsWith('5000:')||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return;
+   pending.set(createHash('sha256').update(String(key)).digest('hex'),amount);
+   void flush()
+  }
+ }
+}
 // Heart Me is a companion Studio effect. The owner Site remains the only
 // source of scores, gift rules and live state. Stop adding this layer when
 // the upstream artwork gains the same named reaction.
+let publicGoal;
 export function heartFeed(config,uuid,now=Date.now){
+  const goal=config.source&&config.channel&&process.env.BIRTHDAY_STORE_HOST&&process.env.RENDER_EXTERNAL_URL?birthdayLedger():null;
+  if(goal)publicGoal=goal;
   const recent=new Map();
   const seen=new Map();
   function prune(){
@@ -15,6 +87,7 @@ export function heartFeed(config,uuid,now=Date.now){
       for(const e of events){
         if(e.type!=='gift')continue;
         const id=String(e.giftId||'').trim();
+        if(id==='16690'||((!id||id==='0')&&/^super[ _-]*pop(?:ular|s)?$/i.test(String(e.name||'').trim())))goal?.add(e);
         const named=/^heart[ _-]*me[!.]?$/i.test(String(e.name||'').trim());
         if(id!=='7934'&&!((!id||id==='0')&&named))continue;
         prune();
@@ -29,6 +102,7 @@ export function heartFeed(config,uuid,now=Date.now){
     headers(reporter,headers){
       if(!reporter||reporter!==config.source)return;
       prune();
+      if(goal?.current())headers['x-perch-birthday']=goal.current();
       if(recent.size)headers['x-perch-heart-me']=[...recent.keys()].join(',');
     }
   };
@@ -45,6 +119,11 @@ export function withHeartMe(source){
 }
 
 export function withThanksPreview(src){
+  src=src.replace('syncPopcorn(bird,data.popcorn,data.sync)',"syncPopcorn(bird,data.popcorn,data.sync,res.headers.get('x-perch-birthday'))");
+  const number=publicGoal?.current()?.split(':')[0]||'null';
+  src='//birthday='+number+'\n'+src.replace('if(preview){', "const cakeOnly=preview&&new URLSearchParams(location.search).get('birthday')==='goal';if(cakeOnly){showBirthdayCake("+number+")}else if(preview){")
+   .replace('new ResizeObserver(()=>bird.resize()).observe(document.documentElement);','if(!cakeOnly)new ResizeObserver(()=>bird.resize()).observe(document.documentElement);')
+   .replace(/bird\.run\(\);\s*$/, 'if(!cakeOnly)bird.run();')+'\n'+showBirthdayCake.toString()+'\n';
   // Keep rehearsals on the existing isolated two-age player, off the live feed.
   const choice="const chili=options.get('gift')==='9383';";
   const play="bird.start(chili?'chili':'trendingFigure')";
@@ -207,6 +286,7 @@ export async function checkStudio(config,origin){
     const read=async(path,headers={})=>{
       const r=await fetch(origin+path,{headers,redirect:'error',signal:AbortSignal.timeout(22000)});
       if(!r.ok)throw Error();
+      if(path==='/live')console.log('Birthday sync',r.headers.get('x-perch-birthday')||'waiting');
       checked.push(path.split('?')[0]);
       return r.text();
     };
@@ -216,13 +296,104 @@ export async function checkStudio(config,origin){
       new Script(motion);
       const [scene,page,demo,live]=await Promise.all([
         read('/scene.js'),read('/overlay?perch='+encodeURIComponent(config.source)),
-        read('/preview?gift=7934'),read('/live',{'x-perch-reporter':config.source})
+        read('/preview?birthday=goal'),read('/live',{'x-perch-reporter':config.source})
       ]);
       new Script(scene);
       const state=JSON.parse(live);
+      console.log('Birthday overlay',scene.includes('Super Pop Birthday Goal')&&scene.includes('if(cakeOnly)'),scene.includes('x-perch-birthday'),!!state.popcorn);
       if(!state.sync||!state.age||!page.includes('motion.js')||!demo.includes('scene.js')||!scene.includes('7934'))throw Error();
       console.log('Heart Me checks passed: signed-out Studio, preview, motion, scene and live sync. Age',state.age);
       return;
     }catch{ console.log('Heart Me checks pending. Loaded:',checked.join(' ')); }
   }
+}
+
+function showBirthdayCake(initial){
+ document.title='Super Pop Birthday Goal';
+ const demo=new URLSearchParams(location.search).get('rehearsal')==='1';
+ const colors={
+  cake:['#b31753','#fa5280','#ffacaf','#ff7793','#ce255e','#88103f'],
+  cream:['#ffa594','#fff7d5','#fffdf1','#ffdfbc','#ff9c95'],
+  gold:['#a94f19','#ffbd40','#fffbb9','#ffac24','#fffecd','#ac5718'],
+  rim:['#fffada','#ffc054','#a44412','#ffdd77'],
+  glaze:['#fffaf3','#fff2c9','#ffb297'],
+  berry:['#940027','#ff3044','#ff7980','#eb092d','#a40032'],
+  panel:['#702646','#421638','#25102e'],
+  wax:['#bc3951','#fff1dc','#ffac86','#e7495a']
+ };
+ const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+ const grad=Object.entries(colors).map(([id,cs])=>`<linearGradient id="${id}" ${['rim','glaze','panel'].includes(id)?'x2="0" y2="1"':''}>${cs.map((c,i)=>`<stop offset="${i/(cs.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`).join('');
+ const use=(id,x,y,s=1,r=0)=>`<use href="#${id}" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/>`;
+ const pearl=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="url(#pearl)"/>`;
+ function tier(y,r,h){
+  const l=280-r,u=280+r;
+  return `<g transform="translate(0 ${y})">
+  <path d="M${l} 0H${u}v${h}a${r} 26 0 0 1 -${2*r} 0Z" fill="url(#cake)" stroke="#84163a" stroke-width="3"/>
+  ${[h-10,h-4].map(k=>`<path d="M${l} ${k}a${r} 26 0 0 0 ${2*r} 0" fill="none" stroke="url(#gold)" stroke-width="4"/>`).join('')}
+  ${repeat(7,i=>{
+   const x=l+i*2*r/7,w=2*r/7,a=32+19*Math.sin(i*Math.PI/7),b=32+19*Math.sin((i+1)*Math.PI/7);
+   return `<path d="M${x} ${a}q${w/2} 39 ${w} ${b-a}" fill="none" stroke="#ffe08d" stroke-width="3"/>`+pearl(x,a+3,5)
+  })}
+  <path d="M${l} 0 Q280 -55 ${u} 0 v19 ${repeat(14,i=>{
+   const w=r/7,k=9+14*Math.abs(Math.sin(i*7)),a=19+22*Math.sin((i+1)*Math.PI/14);
+   return `Q${u-w*(i+.5)} ${a+k} ${u-w*(i+1)} ${a}`
+  })}Z" fill="url(#glaze)" stroke="#ed9075" stroke-width="2"/>
+  <ellipse cx="280" cy="0" rx="${r}" ry="25" fill="url(#cream)"/>
+  ${repeat(23,i=>use('puff',280-(r-6)*Math.cos(Math.PI*i/22),19*Math.sin(Math.PI*i/22),r/188))}
+  </g>`
+ }
+ const candles=repeat(10,i=>{
+  const x=154+28*i,y=122-17*Math.pow((i-4.5)/4.5,2),h=68-(i%2)*10;
+  return `<g transform="translate(${x},${y-h})">
+   <rect x="-9" width="18" height="${h}" fill="url(#${i%2?'gold':'wax'})" rx="5" stroke="#9f3944" stroke-width="2"/>
+   ${repeat(3,j=>`<path d="M-8 ${16+j*17}l16 -10" stroke="#fffbea" stroke-width="6"/>`)}
+   <ellipse rx="9" ry="3" fill="#fff7db"/><path d="M0 0l-1 -9" stroke="#652f35" stroke-width="3"/>
+   <g class="fire" style="display:none;animation-delay:-${i*.23}s"><circle cy="-20" r="34" fill="url(#halo)"/><path d="M0 -6Q-19 -9 2 -35Q19 -9 0 -6" fill="#ff9016" stroke="#ffcf47" stroke-width="2"/><path d="M0 -6Q-9 -9 1 -24Q10 -9 0 -6" fill="#fffad2"/></g></g>`
+ });
+ document.body.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 560 510" style="display:block" role="img" aria-label="Super Pop Birthday Goal">
+ <style>.fire{animation:lick .67s ease-in-out infinite alternate}.shine{animation:shine 1.8s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}@keyframes lick{to{transform:skewX(7deg) scaleY(.86)}}@keyframes shine{to{opacity:.45;transform:scale(.48)}}</style>
+ <defs>${grad}
+ <radialGradient id="halo"><stop stop-color="#ffbf05"/><stop offset="1" stop-color="#ffba00" stop-opacity="0"/></radialGradient>
+ <radialGradient id="pearl" cx=".35" cy=".25" r=".75"><stop stop-color="white"/><stop offset=".45" stop-color="#ffdc66"/><stop offset="1" stop-color="#a84c10"/></radialGradient>
+ <g id="puff"><path d="M-19 5Q-18 -7 -5 -9Q0 -10 3 -17Q9 -13 10 -9C31 4 14 13 0 12Q-20 12 -19 5" fill="url(#cream)" stroke="#f29985" stroke-width="1.4"/><path d="M-12 6Q-14 -1 4 -11Q-6 1 -4 9M5 9Q10 2 7 -7Q17 4 5 9" fill="#fffdf2"/></g>
+ <g id="fruit"><path d="M-21 -12Q-16 -33 0 -21Q20 -31 22 -9Q21 13 0 26Q-20 13 -21 -12" fill="url(#berry)" stroke="#b11331" stroke-width="2"/>
+ ${repeat(12,i=>`<ellipse cx="${(i%3-1)*(13-Math.floor(i/3)*2)}" cy="${Math.floor(i/3)*9-11}" rx="1.3" ry="2.4" fill="#ffe19a"/>`)}
+ <path d="M0 -20Q-13 -36 -24 -26L-10 -20L-21 -14L-5 -15L1 -8L7 -17L21 -13L12 -22L21 -30L5 -26L-1 -37Z" fill="#338450" stroke="#245e3d" stroke-width="1.5"/></g>
+ <path id="star" d="M0 -25Q3 -3 19 0Q3 3 0 25Q-3 3 -19 0Q-3 -3 0 -25" fill="#fff1ad" stroke="#ffaf39" stroke-width="2"/>
+ </defs>
+ ${[[61,111,1],[92,57,.55],[486,78,.9],[521,163,.6],[40,219,.5],[503,300,.7],[41,317,.82]].map(([x,y,s],i)=>`<g transform="translate(${x} ${y})"><g class="shine" style="animation-delay:-${i*.55}s">${use('star',0,0,s)}</g></g>`).join('')}
+ <ellipse cx="280" cy="341" rx="231" ry="34" fill="url(#rim)" stroke="#872547" stroke-width="4"/>
+ <ellipse cx="280" cy="334" rx="227" ry="30" fill="url(#gold)"/>
+ ${tier(230,197,95)}${tier(108,148,96)}${candles}
+ ${repeat(11,i=>use('puff',144+27.2*i,114+21*Math.sin(Math.PI*i/10),.81))}
+ ${repeat(15,i=>use('puff',93+26.7*i,222+21*Math.sin(Math.PI*i/14),1.01))}
+ ${repeat(7,i=>use('fruit',103+59*i,210+25*Math.sin(Math.PI*i/6),i===0||i===6?1.14:.83,(i-3)*9))}
+ ${repeat(27,i=>pearl(85+15*i,323+25*Math.sin(Math.PI*i/26),6))}
+ ${[1,-1].map(k=>use('puff',280+k*188,328,1.4)+use('fruit',280+k*170,320,1.15,k*24)).join('')}
+ <rect x="12" y="360" width="536" height="140" rx="46" fill="url(#rim)" stroke="#5d1c37" stroke-width="4"/>
+ <rect x="19" y="367" width="522" height="126" rx="40" fill="url(#panel)" stroke="#ffefa4" stroke-width="2"/>
+ <g text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="900">
+ <text x="280" y="410" font-size="37" fill="#fff7e7" textLength="463" lengthAdjust="spacingAndGlyphs">Super Pop Birthday Goal</text>
+ <text id="amount" x="280" y="463" font-size="54" fill="#ffdc81">… / 5,000</text></g>
+ ${repeat(10,i=>`<rect x="${65+i*43}" y="475" width="39" height="9" rx="4" fill="#743559"/><rect class="bar" x="${65+i*43}" y="475" width="0" height="9" rx="4" fill="url(#rim)"/>`)}
+ </svg>`;
+ let last=-1;
+ function draw(n){
+  if(!Number.isInteger(n)||n<0||n>5000||n<=last)return;
+  last=n;
+  document.getElementById('amount').textContent=n.toLocaleString('en-US')+' / 5,000';
+  document.querySelectorAll('.fire').forEach((g,i)=>g.style.display=n>=(i+1)*500?'':'none');
+  document.querySelectorAll('.bar').forEach((g,i)=>g.setAttribute('width',39*Math.min(1,Math.max(0,n/500-i))));
+  if(!demo)try{localStorage.setItem('cake10',String(n))}catch{}
+ }
+ if(demo){draw(0);const timer=setInterval(()=>{draw(last+500);if(last===5000)clearInterval(timer)},1200);return}
+ try{const v=localStorage.getItem('cake10');if(v!==null)draw(Number(v))}catch{}
+ if(initial!==null)draw(initial);
+ async function update(){
+  try{
+   const res=await fetch('/scene.js',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+   if(res.ok){const m=(await res.text()).match(/^\/\/birthday=(\d+)/);if(m)draw(Number(m[1]))}
+  }catch{}finally{if(last<5000)setTimeout(update,3500)}
+ }
+ if(last<5000)setTimeout(update,last<0?250:3000)
 }
