@@ -335,14 +335,13 @@ function throwAtLens(b,clip,i){
 function setupLens(){
  const mode=new URLSearchParams(location.search).get('tomato');
  const receiver=preview&&mode==='face',demo=preview&&mode==='demo';
- // FORT uses a 625 x 1109 link rectangle at (103,232) on a 1080 x 1920 stage.
- // Work inside the saved transform, keeping the perch at its original scale.
+ // Inset the FORT perch for mobile cropping, keeping its feet at the same height.
  const compact=mode==='fort'||(!preview&&mode!=='fullscreen'&&Math.abs(innerWidth/innerHeight-9/16)<.015);
  const full=compact||demo||receiver||location.hash==='#face'||mode==='portrait';
  if(receiver||full){
   const style=document.createElement('style');
   style.textContent=receiver?'body>*:not(#lensPulp){visibility:hidden!important}':
-   compact?'#scene{position:absolute!important;left:0!important;top:17.2%!important;width:49vw!important;height:49vw!important}':
+   compact?'#scene{position:absolute!important;left:7.8%!important;top:20%!important;width:43vw!important;height:43vw!important}':
    '#scene{position:absolute!important;left:9.5%!important;top:22%!important;width:28.5vw!important;height:28.5vw!important}';
   document.head.append(style);
   if(!receiver)bird.resize()
@@ -382,7 +381,7 @@ function setupLens(){
   // when a cropped source clips it. Never re-center the hit on the bird.
   const s=compact?w*1.72:full?w:Math.min(w,h),r=compact?w*.199:s*(full?.128:.45);
   const x=compact?w*.724:full?w*.495:w*.5+s*1.08,y=compact?h*.23:full?h*.249:h-s*.84;
-  const ax=compact?w*.356:full?w*.302:w*.5+s*(bird.newYear?.30:.22),ay=compact?h*.266:full?h*.22+w*.097:h-s*.66;
+  const ax=compact?w*.39:full?w*.302:w*.5+s*(bird.newYear?.30:.22),ay=compact?h*.282:full?h*.22+w*.097:h-s*.66;
   const dot=(X,Y,a,b,color,rot=0)=>{
    g.beginPath();g.ellipse(X,Y,a,b,rot,0,tau);g.fillStyle=color;g.fill()
   };
@@ -395,7 +394,7 @@ function setupLens(){
    if(u<0){
     g.translate(ax+(x-ax)*p,ay+(y-ay)*p-s*.064*Math.sin(p*Math.PI));
     g.rotate(0.5+p*3.3);
-    const side=s*(full?.086:.30)*(1+p*p*1.8);
+    const side=s*(compact?.075:full?.086:.30)*(1+p*p*1.8);
     g.drawImage(fruit,-side/2,-side/2,side,side)
    }else{
     const burst=1-Math.pow(1-Math.min(1,u*6),3),fall=Math.min(1,u/1.85);
