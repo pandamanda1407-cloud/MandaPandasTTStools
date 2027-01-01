@@ -335,7 +335,7 @@ function throwAtLens(b,clip,i){
 function setupLens(){
  const mode=new URLSearchParams(location.search).get('tomato');
  const receiver=preview&&mode==='face',demo=preview&&mode==='demo';
- const full=demo||receiver||location.hash==='#face';
+ const full=demo||receiver||location.hash==='#face'||mode==='portrait';
  if(receiver||full){
   const style=document.createElement('style');
   style.textContent=receiver?'body>*:not(#lensPulp){visibility:hidden!important}':
@@ -374,8 +374,10 @@ function setupLens(){
   c.style.display='block';
   const unit=Math.min(2,window.devicePixelRatio||1);
   const w=c.width=Math.round(innerWidth*unit),h=c.height=Math.round(innerHeight*unit);
-  const s=full?w:Math.min(w,h),r=s*(full?.128:.32);
-  const x=full?w*.495:w*.5+s*.105,y=full?h*.249:h-s*.54;
+  // Keep the camera target in the same place relative to the perch, even
+  // when a cropped source clips it. Never re-center the hit on the bird.
+  const s=full?w:Math.min(w,h),r=s*(full?.128:.45);
+  const x=full?w*.495:w*.5+s*1.08,y=full?h*.249:h-s*.84;
   const ax=full?w*.302:w*.5+s*(bird.newYear?.30:.22),ay=full?h*.22+w*.097:h-s*.66;
   const dot=(X,Y,a,b,color,rot=0)=>{
    g.beginPath();g.ellipse(X,Y,a,b,rot,0,tau);g.fillStyle=color;g.fill()
@@ -384,7 +386,7 @@ function setupLens(){
    if(id!==serial)return;
    const t=Math.max(0,now-start)/1000,p=Math.min(1,t/.39),u=t-.39;
    g.clearRect(0,0,w,h);
-   if(u>2.3){c.style.display='none';fruit.close?.();return}
+   if(u>2.3||(!full&&u>=0&&x-r>w)){c.style.display='none';fruit.close?.();return}
    g.save();
    if(u<0){
     g.translate(ax+(x-ax)*p,ay+(y-ay)*p-s*.064*Math.sin(p*Math.PI));
