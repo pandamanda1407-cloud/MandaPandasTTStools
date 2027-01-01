@@ -38,6 +38,14 @@ export function withTeamLevelDance(source) {
     .replace('dy-(o.cork?571.84:631)*clip.cell/720,w,h);','dy-(o.cork?571.84:631)*clip.cell/720,w,h);snowGala(g,bird,i,clip,o.cork);')
     +'\nconst galaSnow='+JSON.stringify(galaSnow)+';\n'+[nyeDress,galaLook,snowGala].map(f=>f.toString()).join('\n')+'\n';
   source+='\n;window.addEventListener("DOMContentLoaded",'+setupPerchLayout.toString()+',{once:true});\n';
+  if(source.includes('function syncPopcorn(')){
+    source=source.replace('function syncPopcorn(','function retiredRoomSnack(')
+      .replace('function paintPopGoal(','function retiredSnackPanel(')
+      .replace('this.action=name;this.t=0;', "if(this.birthdayGrown&&opts.age===9)opts={...opts,age:10};this.action=name;this.t=0;")
+      .replace('this.popGoal&&(this.clock<this.popGoal.until||this.clock<this.shower?.start+3.45)?','this.popGoal?')
+      +'\n'+[birthdayCount,syncPopcorn,paintPopGoal,birthdayDemo].map(f=>f.toString()).join('\n')
+      +'\n;window.addEventListener("DOMContentLoaded",birthdayDemo,{once:true});\n';
+  }
   if (source.includes('function phoenixTeamLevelDance(')) return source;
   const start = /this\.choreography\s*=\s*null\s*;\s*this\.sceneImage\s*=\s*null\s*;/;
   const behind = /if\s*\(\s*this\.development\s*\)\s*this\.ctx\.translate\(\s*stepX\s*,\s*stepY\s*\)\s*;/;
@@ -331,4 +339,119 @@ function setupPerchLayout(){
   document.head.append(style);
   if(!receiver)bird.resize()
  }
+}
+
+// Store each room's high water mark separately so a reload, reconnect or
+// repeated poll never credits a streak twice. The first poll baselines old gifts.
+function birthdayCount(saved,goal){
+ const room='room:'+String(goal.room||'');
+ const state=saved||{total:0,rooms:{}};
+ if(!goal.room||!Number.isSafeInteger(goal.total)||goal.total<0)return state;
+ const previous=state.rooms[room]??(saved?0:goal.total);
+ state.total=Math.min(5000,state.total+Math.max(0,goal.total-previous));
+ state.rooms[room]=Math.max(previous,goal.total);
+ return state
+}
+function syncPopcorn(b,goal,sync){
+ if(!goal||!Number.isSafeInteger(goal.total)||goal.total<0)return;
+ const demo=location.pathname==='/preview';
+ const key='bigred.birthday.10.v1';
+ let saved=b.birthdayState;
+ if(!demo){
+  try{
+   const stored=JSON.parse(localStorage.getItem(key));
+   if(stored?.rooms&&Number.isSafeInteger(stored.total)&&stored.total>=0&&stored.total<=5000&&(!saved||stored.total>=saved.total))saved=stored
+  }catch{}
+ }
+ const before=JSON.stringify(saved);
+ const state=b.birthdayState=demo?{total:Math.min(5000,goal.total),rooms:{}}:birthdayCount(saved,goal);
+ const save=()=>{if(!demo)try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
+ if(before!==JSON.stringify(state))save();
+ b.popPending=0;
+ const total=state.total;
+ if(state.played){
+  if(!b.tenParty&&b.age===9){b.birthdayGrown=true;changeAge(10);b.start('watch')}
+  b.popGoal=null;return
+ }
+ if(b.age!==9||b.tenParty){b.popGoal=null;return}
+ const old=b.popGoal;
+ if(!old||old.total!==total){
+  b.popGoal={total,add:old&&!sync?total-old.total:0,at:b.clock,until:b.clock+2};
+  b.lastFrame=''
+ }
+ if(total===5000&&!b.birthdayTimer){
+  b.birthdayTimer=setTimeout(()=>{
+   b.birthdayTimer=null;
+   if(b.age!==9||b.tenParty||b.birthdayState.total!==5000||b.birthdayState.played)return;
+   b.popGoal=null;b.birthdayGrown=true;b.newYear=false;
+   b.enqueue('grow',10);
+   if(b.tenParty){b.birthdayState.played=true;if(!demo)try{localStorage.setItem(key,JSON.stringify(b.birthdayState))}catch{}}
+  },1900)
+ }
+}
+
+function paintPopGoal(b){
+ if(b.age!==9||b.tenParty||!b.popGoal)return;
+ const p=b.popGoal,t=b.clock-p.at,lit=Math.floor(p.total/500);
+ if(!['walk','watch'].includes(b.action)&&p.total<5000)return;
+ const g=b.screen,{width:w,height:h}=b.canvas,size=Math.min(w,h);
+ g.save();g.globalCompositeOperation='source-over';
+ g.translate((w-size)/2,h-size);g.scale(size/320,size/320);
+ const fill=(x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+ const oval=(x,y,w,h,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill()};
+ const grad=(x,y,X,Y,...cs)=>{const a=g.createLinearGradient(x,y,X,Y);cs.forEach((c,i)=>a.addColorStop(i/(cs.length-1),c));return a};
+ const gold=grad(217,0,312,0,'#ac5b22','#fff7b5','#ffbc43','#fff4b6','#be641c');
+ const icing=grad(220,0,310,0,'#da7996','#fff3da','#fffbe9','#ffbbad');
+ const jam=grad(219,0,310,0,'#8f164d','#ff517f','#fd335d','#a60d45');
+ g.save();g.translate(-4,0);
+ oval(265,276,49,7,'#431638');oval(265,274,49,6,gold);oval(265,272,45,5,'#ffe2c3');
+ fill(221,237,88,36,8,'#551433');fill(223,238,84,34,7,jam);
+ oval(265,268,42,7,jam);
+ for(const y of [249,260]){
+  g.strokeStyle='#ffd586';g.lineWidth=3;g.beginPath();g.ellipse(265,y,41,6,0,0,Math.PI);g.stroke()
+ }
+ for(let i=0;i<9;i++)fill(222+i*9.6,236,9,11+Math.sin(i*4)*4,4,icing);
+ oval(265,236,45,10,'#762047');oval(265,235,44,9,icing);
+ for(let i=0;i<13;i++)oval(226+i*6.5,238+5*Math.sin(i*Math.PI/12),2,1.7,i%2?'#fb4277':'#ffa42b');
+ for(let i=0;i<10;i++){
+  const x=229+i*8,y=234+(i%2)*4-19;
+  const c=['#ff487c','#35c5dd','#af75ff','#ff8d29','#58dbc8'][i%5];
+  fill(x-3.4,y-1,6.8,21,2,'#462041');fill(x-2.5,y,5,19,1.6,c);
+  for(let k=0;k<3;k++){g.strokeStyle='#fff7db';g.lineWidth=1.6;g.beginPath();g.moveTo(x-2,y+5+k*5);g.lineTo(x+2,y+2+k*5);g.stroke()}
+  fill(x-.8,y-4,1.6,5,1,'#401629');
+  if(i<lit){
+   g.save();g.translate(x,y-4);g.rotate(.12*Math.sin(8*b.clock+i));
+   g.shadowColor='#ffac14';g.shadowBlur=4;
+   g.beginPath();g.moveTo(0,-11);g.bezierCurveTo(-12,4,10,3,0,-11);g.fillStyle='#ff9617';g.fill();
+   oval(0,-4,2.2,3.6,'#fffec0');g.restore()
+  }
+ }
+ g.restore();
+ const label=(txt,x,y,sz,width)=>{
+  g.font='bold '+sz+'px "Arial Black","Segoe UI",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  g.strokeStyle='#32143d';g.lineWidth=sz*.14;g.strokeText(txt,x,y,width);
+  g.fillStyle=grad(0,y-sz*.5,0,y+sz*.5,'#fffce4','#ffdf79','#ffb94f');g.fillText(txt,x,y,width)
+ };
+ fill(7,280,306,39,18,grad(0,280,0,319,'#fffaca','#f7ae3d','#ffe6a9'));
+ fill(9,282,302,35,16,grad(0,282,0,317,'#522557','#160d30'));
+ label('Super Pops',82,299,23,130);label(p.total.toLocaleString('en-US')+' / 5,000',230,299,23,143);
+ for(let i=0;i<10;i++){
+  fill(30+26*i,312,24,3,1.5,'#704073');
+  const fraction=Math.max(0,Math.min(1,p.total/500-i));
+  if(fraction)fill(30+26*i,312,24*fraction,3,1.5,'#ffcf52')
+ }
+ if(p.add>0&&t<1.8){g.globalAlpha=Math.min(1,(1.8-t)*3);label(lit>Math.floor((p.total-p.add)/500)?lit+' / 10':'+'+p.add,265,187-15*t,22,87)}
+ g.restore()
+}
+function birthdayDemo(){
+ if(location.pathname!=='/preview'||new URLSearchParams(location.search).get('candles')!=='10')return;
+ bird.newYear=false;bird.nextWave=bird.nextPractice=bird.nextToddlerMove=Infinity;
+ document.title='Big Red • 5,000 Super Pops birthday rehearsal';
+ document.body.style.background='radial-gradient(ellipse at center,#482652,#100b22 75%)';
+ let n=0;
+ syncPopcorn(bird,{total:0},true);
+ const demo=setInterval(()=>{
+  syncPopcorn(bird,{total:++n*500},false);
+  if(n===10)clearInterval(demo)
+ },1100)
 }
