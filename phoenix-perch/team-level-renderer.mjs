@@ -335,10 +335,14 @@ function throwAtLens(b,clip,i){
 function setupLens(){
  const mode=new URLSearchParams(location.search).get('tomato');
  const receiver=preview&&mode==='face',demo=preview&&mode==='demo';
- const full=demo||receiver||location.hash==='#face'||mode==='portrait';
+ // FORT uses a 625 x 1109 link rectangle at (103,232) on a 1080 x 1920 stage.
+ // Work inside the saved transform, keeping the perch at its original scale.
+ const compact=mode==='fort'||(!preview&&mode!=='fullscreen'&&Math.abs(innerWidth/innerHeight-9/16)<.015);
+ const full=compact||demo||receiver||location.hash==='#face'||mode==='portrait';
  if(receiver||full){
   const style=document.createElement('style');
   style.textContent=receiver?'body>*:not(#lensPulp){visibility:hidden!important}':
+   compact?'#scene{position:absolute!important;left:0!important;top:17.2%!important;width:49vw!important;height:49vw!important}':
    '#scene{position:absolute!important;left:9.5%!important;top:22%!important;width:28.5vw!important;height:28.5vw!important}';
   document.head.append(style);
   if(!receiver)bird.resize()
@@ -376,9 +380,9 @@ function setupLens(){
   const w=c.width=Math.round(innerWidth*unit),h=c.height=Math.round(innerHeight*unit);
   // Keep the camera target in the same place relative to the perch, even
   // when a cropped source clips it. Never re-center the hit on the bird.
-  const s=full?w:Math.min(w,h),r=s*(full?.128:.45);
-  const x=full?w*.495:w*.5+s*1.08,y=full?h*.249:h-s*.84;
-  const ax=full?w*.302:w*.5+s*(bird.newYear?.30:.22),ay=full?h*.22+w*.097:h-s*.66;
+  const s=compact?w*1.72:full?w:Math.min(w,h),r=compact?w*.199:s*(full?.128:.45);
+  const x=compact?w*.724:full?w*.495:w*.5+s*1.08,y=compact?h*.23:full?h*.249:h-s*.84;
+  const ax=compact?w*.356:full?w*.302:w*.5+s*(bird.newYear?.30:.22),ay=compact?h*.266:full?h*.22+w*.097:h-s*.66;
   const dot=(X,Y,a,b,color,rot=0)=>{
    g.beginPath();g.ellipse(X,Y,a,b,rot,0,tau);g.fillStyle=color;g.fill()
   };
